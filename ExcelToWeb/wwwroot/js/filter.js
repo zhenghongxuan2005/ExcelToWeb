@@ -249,10 +249,29 @@ function closeFilter() {
 // 列筛选：值清单
 // ================================================================
 
-/** 取当前筛选列的去重值 + 出现次数（基于全量 currentRows，不受搜索影响） */
+/**
+ * 值清单的取样范围：通过「其它列」全部条件的行。
+ * 刻意排除当前列自己的条件 —— 否则打开一列已经筛过的列，列表里只剩已选中的那几个值，改都没法改。
+ * 这就是 Excel 的级联语义：先筛「地区 = 华东」，再看「类型」，下拉里只剩华东出现过的类型，
+ * 而不是给一堆选了必然 0 行的值让人以为数据丢了。
+ * 全局搜索不参与取样（与改版前一致）：它是临时查找，不该改变筛选面板里的可选集。
+ */
+function filterValuesSourceRows() {
+    if (filterStates.size === 0) return currentRows;
+
+    const others = [];
+    for (const [col, state] of filterStates) {
+        if (col !== filterColumn) others.push([col, state]);
+    }
+    if (others.length === 0) return currentRows;
+
+    return currentRows.filter(row => others.every(([col, state]) => rowPassesFilterState(row, col, state)));
+}
+
+/** 取当前筛选列的去重值 + 出现次数（取样范围见 filterValuesSourceRows） */
 function filterDistinctValues() {
     const counts = new Map();
-    for (const row of currentRows) {
+    for (const row of filterValuesSourceRows()) {
         const raw = row[filterColumn];
         const val = raw === undefined || raw === null ? '' : String(raw);
         counts.set(val, (counts.get(val) || 0) + 1);

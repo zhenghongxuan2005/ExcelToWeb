@@ -375,22 +375,23 @@ fakeValueItems = [
 ];
 api.applyFilter();
 set("filterColumn = '数量';");
+// 值清单已被「张三」收窄：只剩 10 / 25（这两行才是张三的），测试桩必须与真实列表一致，
+// 否则「勾了全部可见值」会被正确判定成「不加约束」而把条件删掉
 fakeValueItems = [
-    { value: '10', checked: true }, { value: '3', checked: false },
-    { value: '8', checked: false }, { value: '25', checked: true }, { value: '12', checked: false }
+    { value: '10', checked: true }, { value: '25', checked: false }
 ];
 api.applyFilter();
-check('连续两次 applyFilter：两列条件都在', api.filterSummaryText() === '销售员 = 张三，数量 = 10 / 25', api.filterSummaryText());
-check('两列叠加后仍是 2 行（张三的 10 与 25）', api.buildDisplayRows().length === 2, api.buildDisplayRows().length);
+check('连续两次 applyFilter：两列条件都在', api.filterSummaryText() === '销售员 = 张三，数量 = 10', api.filterSummaryText());
+check('两列叠加后是 1 行（张三的 10）', api.buildDisplayRows().length === 1, api.buildDisplayRows().length);
 check('第二次 applyFilter 没有把第一列顶掉', read('filterStates.size') === 2, read('filterStates.size'));
 
 set("filterColumn = '数量';");
 fakeValueItems = [
-    { value: '10', checked: true }, { value: '3', checked: true },
-    { value: '8', checked: true }, { value: '25', checked: true }, { value: '12', checked: true }
+    { value: '10', checked: true }, { value: '25', checked: true }
 ];
 api.applyFilter();
-check('后一列改为全选 = 取消该列，条件总数回到 1', read('filterStates.size') === 1, read('filterStates.size'));
+check('后一列勾满级联后的全部值 = 不额外约束，条件总数回到 1', read('filterStates.size') === 1,
+    read('filterStates.size'));
 check('前一列的筛选仍然保留', api.buildDisplayRows().length === 2, api.buildDisplayRows().length);
 
 console.log('\n[12] 日期筛选与列筛选叠加');
@@ -402,6 +403,19 @@ check('张三 且 2026-02-12 → 1 行', api.buildDisplayRows().length === 1, ap
 api.clearDateFilter();
 check('清除日期筛选后列筛选仍在', read('filterStates.size') === 1 && api.buildDisplayRows().length === 2,
     read('filterStates.size') + '/' + api.buildDisplayRows().length);
+
+console.log('\n[13] 值清单按其它条件级联（Excel 语义）');
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'] } });
+set("filterColumn = '数量';");
+let cascade = api.filterDistinctValues().map(v => v.value);
+check('只列出「张三」那两行出现过的数量', cascade.join(',') === '10,25', cascade.join(','));
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'] } });
+set("filterColumn = '销售员';");
+check('当前列自己的条件不参与取样（否则改都没法改）', api.filterDistinctValues().length === 4,
+    api.filterDistinctValues().length);
+setState(ROWS, HEADERS, { filters: { '销售员': ['王五'], '数量': [] } });
+set("filterColumn = '日期';");
+check('其它条件为空集时值清单也是空', api.filterDistinctValues().length === 0, api.filterDistinctValues().length);
 
 console.log('\n================ 结果：' + pass + ' 通过 / ' + fail + ' 失败 ================');
 process.exit(fail === 0 ? 0 : 1);

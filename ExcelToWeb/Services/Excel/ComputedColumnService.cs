@@ -126,29 +126,94 @@ public class ComputedColumnService
                    .ToList();
     }
 
+    /// <summary>
+    /// 把列元数据编译成「按依赖顺序排列」的求值计划。
+    ///
+    /// 为什么必须排序：计算列可以引用另一个计算列（A = B*2，B = X+1）。
+    /// 旧实现直接按 Dictionary 的迭代顺序执行，而那个顺序取决于 ColumnMetaJson 里键的书写顺序 ——
+    /// A 排在 B 前面时，A 读到的是还没算出来的 B（空串），于是**静默算出错值**，
+    /// 页面上既不报错也不提示。这里改成先建依赖图、拓扑排序，再按序求值。
+    ///
+    /// 成环（A = B+1 且 B = A+1，或 A = A+1）时：不成环的列照常算，
+    /// 环上的列（以及依赖环的列）整列标 #CIRCULAR!。给一个看着正常的错值比报错更糟。
+    /// </summary>
     private static List<Plan> Compile(IReadOnlyList<string> headers, Dictionary<string, ColumnMetaDto>? meta)
     {
-        var plans = new List<Plan>();
-        if (meta == null) return plans;
+        if (meta == null) return new List<Plan>();
 
         var known = new HashSet<string>(headers, StringComparer.Ordinal);
 
+        // 1) 收集「有公式、且列还在」的计算列
+        var parsed = new Dictionary<string, Plan>(StringComparer.Ordinal);
         foreach (var pair in meta)
         {
             if (string.IsNullOrEmpty(pair.Value?.Expr)) continue;
             if (!known.Contains(pair.Key)) continue;   // 元数据里残留的已删列，跳过
 
             FormulaEngine.TryParse(pair.Value!.Expr!, out var node, out _);
-            plans.Add(new Plan(pair.Key, node));
+            parsed[pair.Key] = new Plan(pair.Key, node);
+        }
+        if (parsed.Count == 0) return new List<Plan>();
+
+        // 2) 依赖边只取「计算列 -> 计算列」；引用普通列不算依赖（那些值本来就在行里）
+        var dependents = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var indegree = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var name in parsed.Keys)
+        {
+            dependents[name] = new List<string>();
+            indegree[name] = 0;
+        }
+
+        foreach (var pair in parsed)
+        {
+            if (pair.Value.Node == null) continue;      // 语法错的公式没有可分析的依赖
+            foreach (var refCol in FormulaEngine.CollectColumns(pair.Value.Node))
+            {
+                if (!parsed.ContainsKey(refCol)) continue;
+                // 同一条公式里重复引用同一列只算一条边，否则入度会被多减
+                if (dependents[refCol].Contains(pair.Key, StringComparer.Ordinal)) continue;
+                dependents[refCol].Add(pair.Key);
+                indegree[pair.Key]++;
+            }
+        }
+
+        // 3) Kahn 拓扑排序：入度 0 的先出队，出队顺序即安全求值顺序
+        var queue = new Queue<string>();
+        foreach (var name in parsed.Keys)
+        {
+            if (indegree[name] == 0) queue.Enqueue(name);
+        }
+
+        var ordered = new List<string>(parsed.Count);
+        while (queue.Count > 0)
+        {
+            var name = queue.Dequeue();
+            ordered.Add(name);
+            foreach (var next in dependents[name])
+            {
+                if (--indegree[next] == 0) queue.Enqueue(next);
+            }
+        }
+
+        // 4) 没能出队的列：在环里，或依赖环上的列 —— 两种都按「成环」处理
+        var resolved = new HashSet<string>(ordered, StringComparer.Ordinal);
+        var plans = new List<Plan>(parsed.Count);
+        foreach (var name in ordered) plans.Add(parsed[name]);
+        foreach (var name in parsed.Keys)
+        {
+            if (!resolved.Contains(name)) plans.Add(parsed[name].AsCircular());
         }
 
         return plans;
     }
 
-    private sealed record Plan(string Name, FormulaEngine.Node? Node)
+    private sealed record Plan(string Name, FormulaEngine.Node? Node, string? Error = null)
     {
         public string Run(Func<string, string?> lookup) =>
-            Node == null ? FormulaEvaluator.ErrorSyntax : FormulaEvaluator.Evaluate(Node, lookup);
+            Error ?? (Node == null ? FormulaEvaluator.ErrorSyntax : FormulaEvaluator.Evaluate(Node, lookup));
+
+        /// <summary>成环的列：不求值，直接给 #CIRCULAR!，公式本身保留（改掉一条就能恢复）</summary>
+        public Plan AsCircular() => new(Name, Node, FormulaEvaluator.ErrorCircular);
     }
 
     // ================================================================

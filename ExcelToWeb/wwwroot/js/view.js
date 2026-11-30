@@ -160,6 +160,11 @@ function getPagedRows(rows) {
 // 交互动作（供 HTML onclick 调用）
 // ================================================================
 
+// 搜索重绘的防抖句柄。5 万行上限下，每敲一个字符都全表扫一遍再重建 DOM 会掉帧；
+// 150ms 内的连续输入只算最后一帧。清空搜索不等待 —— 那一下必须是立刻的。
+const SEARCH_DEBOUNCE_MS = 150;
+let searchRenderTimer = null;
+
 /** 搜索框输入：更新关键词并回到第 1 页 */
 function onSearchInput(value) {
     searchKeyword = (value || '').trim();
@@ -168,8 +173,22 @@ function onSearchInput(value) {
     const clearBtn = document.getElementById('searchClear');
     if (clearBtn) clearBtn.style.display = searchKeyword ? 'flex' : 'none';
 
-    renderTable();
-    updateSearchCount();
+    if (searchRenderTimer) {
+        clearTimeout(searchRenderTimer);
+        searchRenderTimer = null;
+    }
+
+    if (!searchKeyword) {
+        renderTable();
+        updateSearchCount();
+        return;
+    }
+
+    searchRenderTimer = setTimeout(() => {
+        searchRenderTimer = null;
+        renderTable();
+        updateSearchCount();
+    }, SEARCH_DEBOUNCE_MS);
 }
 
 /** 清空搜索 */

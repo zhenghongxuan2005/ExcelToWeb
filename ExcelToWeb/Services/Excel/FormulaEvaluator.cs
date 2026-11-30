@@ -20,6 +20,8 @@ public static class FormulaEvaluator
     public const string ErrorDivideByZero = "#DIV/0!";
     public const string ErrorNumber = "#NUM!";
     public const string ErrorSyntax = "#ERROR!";
+    /// <summary>计算列互相引用成环：不是数据缺失，也不是语法错，单独一档才说得清原因</summary>
+    public const string ErrorCircular = "#CIRCULAR!";
 
     private static readonly string[] CompareOps = { "=", "<>", "<", "<=", ">", ">=" };
 
