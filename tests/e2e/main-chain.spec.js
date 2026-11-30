@@ -14,7 +14,9 @@ const fs = require('fs');
 const { chromium } = require('playwright-core');
 
 const BASE = (process.env.TEST_BASE_URL || 'http://localhost:5185').replace(/\/$/, '');
-const CHROME = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+// 本地默认用系统 Chrome；CI 上由 workflow 写入 CHROME_PATH（系统 Chrome 或空串＝用 playwright 下载的 chromium）
+const CHROME = process.env.CHROME_PATH
+    || (process.platform === 'win32' ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' : '');
 
 const USER = 'e2e' + String(Date.now()).slice(-8);   // 3-20 位、仅字母数字
 const PWD = 'e2e_pass_123';
@@ -51,7 +53,9 @@ async function main() {
     if (fail) process.exit(1);
 
     const creds = login.body.data;
-    const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+    const launchOpts = { headless: true, args: ['--no-sandbox'] };
+    if (CHROME) launchOpts.executablePath = CHROME;
+    const browser = await chromium.launch(launchOpts);
     const context = await browser.newContext({ acceptDownloads: true });
     await context.addInitScript(({ token, refreshToken, familyId }) => {
         localStorage.setItem('token', token);

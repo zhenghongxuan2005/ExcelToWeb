@@ -77,3 +77,35 @@ jobs:
       # run.py 自带编排：起服务 → 等 5185 探活 → backend/*.py → frontend/*.js → 收尾杀进程
       - name: 集成回归（Python 黑盒 + Node 前端）
         run: python tests/run.py
+
+      # 真实浏览器用例：run.py 结束时已关掉它自己起的服务，这里另起一个常驻服务。
+      # 用 playwright-core + runner 自带 Chrome；极少数镜像没有浏览器时才下载 chromium，
+      # 避免为了一个浏览器把 CI 的每次运行都拖上 100MB 下载。
+      - name: 准备浏览器与 E2E 依赖
+        run: |
+          npm ci --prefix tests/e2e --no-audit --no-fund
+          p=""
+          for c in google-chrome google-chrome-stable chromium chromium-browser; do
+            p="$(command -v "$c" || true)"
+            [ -n "$p" ] && break
+          done
+          if [ -n "$p" ]; then
+            echo "CHROME_PATH=$p" >> "$GITHUB_ENV"
+            echo "使用 runner 自带浏览器：$p"
+          else
+            node tests/e2e/node_modules/playwright-core/cli.js install chromium
+            echo "CHROME_PATH=" >> "$GITHUB_ENV"
+          fi
+
+      - name: 真实浏览器回归（主链路 + 列格式）
+        run: |
+          set -e
+          dotnet run --project ExcelToWeb --no-build --urls http://localhost:5185 > /tmp/e2e-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:5185/health > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:5185/health > /dev/null
+          npm test --prefix tests/e2e

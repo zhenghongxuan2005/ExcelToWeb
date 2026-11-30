@@ -33,6 +33,12 @@ function uploadFile(file, sheetIndex) {
             currentTableId = data.tableId;
             currentHeaders = data.headers;
             currentRows = data.rows;
+            // 换了数据源：清掉上一张表残留的列宽 / 隐藏 / 列格式，以及未提交的防抖定时器。
+            // 少了这一步，旧表的偏好会被写到刚导入的新表上（列元数据是按 tableId 存的）。
+            resetColumnMeta();
+            // 列下拉菜单是在首屏初始化时按当时的 currentHeaders 渲染的，
+            // 上传后表头变了必须重建，否则「列」里仍是「请先加载数据」或上一张表的列
+            renderColumnMenu();
             resetSort();
             // 刚导入的是全新数据源，撤销栈从零开始
             resetHistory();

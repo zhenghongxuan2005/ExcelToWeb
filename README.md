@@ -181,8 +181,8 @@ flowchart LR
   - 其中 `backend/perf_test.py` 守数据访问层：整表保存（`ExecuteDelete` + 批量重插）后行数与内容不丢、连续保存不翻倍、回收站行数统计准确，并对「加载 / 保存 / 回收站列表」设了 3~5 秒的量级上限——索引一旦丢失或回收站退回逐表子查询，它会立刻报警
 - 前端用例不依赖浏览器：Node `vm` 沙箱 + DOM 桩（`tests/frontend/helpers/dom-harness.js`），直接读 `wwwroot` 源文件，因此改前端必跑
 - **约束守门**（`tests/check_constraints.py`，`run.py` 的第 0 项，不过则后面全跳过）：禁 `eval` / `new Function` / `alert` / `document.write`、禁用 `Console.WriteLine` 与空 catch、`index.html` 脚本加载顺序、共享模块装配审计；行数**不再是约束**（`--lines` 只打印体量提示）。规则细节见 [CODE_STANDARDS.md](CODE_STANDARDS.md)
-- GitHub Actions（`.github/workflows/ci.yml`）按同样顺序跑全部门禁：`dotnet build ExcelToWeb.slnx` → `dotnet test` → 约束守门 → 黑盒回归（ubuntu runner + SQL Server 容器服务）
-- **真实浏览器主链路**（`tests/e2e/`）：Playwright Core 驱动本机 Chrome，跑通「登录 → 上传 → 编辑 → 保存 → 刷新确认落库 → 导出 xlsx」9 项断言，补上「用例全在 HTTP / `vm` 沙箱层、CSS 零覆盖」这个缺口。独立 `package.json`，不下载浏览器二进制、不污染 `wwwroot` 的零构建；前置是服务已在 5185 启动，跑法 `cd tests/e2e && npm install && npm test`。它**不计入** `run.py` 的 44 项，目前只在本地执行，尚未接入 CI。
+- GitHub Actions（`.github/workflows/ci.yml`）按同样顺序跑全部门禁：`dotnet build ExcelToWeb.slnx` → `dotnet test` → 约束守门 → 黑盒回归 → **真实浏览器回归**（ubuntu runner + SQL Server 容器服务）
+- **真实浏览器回归**（`tests/e2e/`）：Playwright Core 驱动系统 Chrome（CI 用 runner 自带浏览器，没有时才下载 chromium），两套用例共 24 项 —— 主链路 9 项（登录 → 上传 → 编辑 → 保存 → 刷新确认落库 → 导出 xlsx），列格式 15 项（格式弹窗 → 展示层 → 编辑同步 → 换行列的 Tab 导航与填充柄）。补上「用例全在 HTTP / `vm` 沙箱层、CSS 零覆盖」这个缺口。独立 `package.json`，不污染 `wwwroot` 的零构建；本地前置是服务已在 5185 启动，跑法 `cd tests/e2e && npm install && npm test`。它**不计入** `run.py` 的 44 项，但已接入 CI。
 
 > 前置：Python 3.x、Node 20+（仅跑测试需要）。测试固定连 `http://localhost:5185`，可用环境变量 `TEST_BASE_URL` 改端口；`run.py` 用 `dotnet run --no-build`，**改了 C# 要先 `dotnet build`**，否则测的是旧二进制。
 
