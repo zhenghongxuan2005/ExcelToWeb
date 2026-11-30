@@ -164,7 +164,7 @@ flowchart TB
 ```mermaid
 flowchart LR
     A["① 约束守门<br/>静态规则 · 秒级<br/>不过则后面全跳过"] --> B["② xUnit<br/>9 个测试类<br/>纯逻辑 · 零 mock"]
-    B --> C["③ 黑盒回归<br/>42 个用例<br/>起真实服务跑 HTTP"]
+    B --> C["③ 黑盒回归<br/>43 个用例<br/>起真实服务跑 HTTP"]
     C --> D["GitHub Actions<br/>push / PR 自动执行"]
 ```
 
@@ -176,7 +176,7 @@ flowchart LR
 | **黑盒回归**（Python + Node） | `tests/` | 起真实服务后的集成路径：API 行为、导入导出、前端模块接线 | `python tests/run.py` |
 
 - 单元测试全部指向不依赖数据库的纯函数/纯类，零 mock；`FormulaLexer`、`FormulaParser` 是 internal 类，经 `InternalsVisibleTo` 直接测
-- 黑盒套件由 `tests/run.py` 一键编排：代码约束守门 → 起服务（5185）→ `backend/*.py` → `frontend/*.js`，当前共 42 个用例文件（不含 `helpers/` 下的桩件）
+- 黑盒套件由 `tests/run.py` 一键编排：代码约束守门 → 起服务（5185）→ `backend/*.py` → `frontend/*.js`，当前共 43 个用例文件（不含 `helpers/` 下的桩件）
   - 其中 `backend/perf_test.py` 守数据访问层：整表保存（`ExecuteDelete` + 批量重插）后行数与内容不丢、连续保存不翻倍、回收站行数统计准确，并对「加载 / 保存 / 回收站列表」设了 3~5 秒的量级上限——索引一旦丢失或回收站退回逐表子查询，它会立刻报警
 - 前端用例不依赖浏览器：Node `vm` 沙箱 + DOM 桩（`tests/frontend/helpers/dom-harness.js`），直接读 `wwwroot` 源文件，因此改前端必跑
 - **约束守门**（`tests/check_constraints.py`，`run.py` 的第 0 项，不过则后面全跳过）：禁 `eval` / `new Function` / `alert` / `document.write`、禁用 `Console.WriteLine` 与空 catch、`index.html` 脚本加载顺序、共享模块装配审计；行数**不再是约束**（`--lines` 只打印体量提示）。规则细节见 [CODE_STANDARDS.md](CODE_STANDARDS.md)
@@ -196,10 +196,10 @@ flowchart LR
 - **登录 / 注册已限流**：按来源 IP 固定窗口（默认 10 次 / 分钟），避免撞库与用户枚举。
 - **`.gitignore` 已补充** `.workbuddy/` 与 `appsettings.*.local.json`。
 - **依赖漏洞已根除**：原先 EPPlus 6.0.3 会传递引入 `System.Drawing.Common` 5.0.0，触发 `NU1904`（GHSA-rxg9-xrhp-64gj / CVE-2021-24112，严重级）。已升级到 **EPPlus 8.7.0**，该版本不再依赖 `System.Drawing.Common`，依赖图中已无易受攻击的包（`dotnet list package --vulnerable --include-transitive` 返回空），构建 0 警告。
+- **CSP 与安全响应头已下发**：`Middleware/SecurityHeadersMiddleware` 统一加 `Content-Security-Policy`（`default-src 'self'`，脚本源只额外放行 ECharts 的两个 CDN）、`X-Content-Type-Options: nosniff`、`Referrer-Policy` 与 `X-Frame-Options: DENY`。**口径要说准**：`script-src` / `style-src` 仍带 `'unsafe-inline'` —— 全站 49 处内联事件决定了去掉它得先做事件委托重构，所以 **XSS 依然靠 `escapeHtml` 兜**；CSP 在这里拿到的是 `object-src` / `base-uri` / `frame-ancestors` 三项硬防护，以及「外链脚本必须显式白名单」。
 
 **仍需注意：**
 
-- **未设置 CSP 响应头**：目前防 XSS 只有一层 —— 所有动态内容经 `escapeHtml` 转义（`innerHTML` 拼接处一律先转义）。**这是已知待补项**，加 CSP（`default-src 'self'` + 允许 ECharts CDN）应在正式上线前完成。
 - **Windows 集成认证**需服务端与客户端处于同一域（或受信任域）才有意义；由 `Auth:EnableWindows` 开关控制（本地开发默认开、生产默认关）。关闭时 `/api/auth/windows` 返回 404，登录页据此在按钮上标注「需内网」并说明原因，而不是给出一个点了没反应的入口。
 - **HTTPS**：生产环境已启用 `UseHttpsRedirection()` + `UseHsts()`；本地开发仍走 HTTP（不影响 localhost 调试）。部署到 App Service 时 TLS 在网关层终结，若出现重定向异常，检查平台的 HTTPS 端口 / 转发头配置。
 - **JWT 存在 `localStorage`**：实现简单，但页面一旦存在 XSS，Token 就可能被脚本读取。若需要更强保证，建议改为 `HttpOnly` Cookie + CSRF 防护（需同步改刷新令牌的下发与校验路径）。

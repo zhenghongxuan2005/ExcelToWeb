@@ -96,12 +96,15 @@ function buildAggregateCellsHtml(headers) {
     const unit = AGG_MODES[aggregateMode] ? AGG_MODES[aggregateMode].unit : '';
 
     let html = '';
-    for (const h of headers) {
+    for (let c = 0; c < headers.length; c++) {
+        const h = headers[c];
+        // 首个数据列与数据行一样要冻结，否则横向滚动时汇总值会从冻结列下面滑过去
+        const pin = c === 0 ? ' col-pin col-pin-3' : '';
         const value = computeColumnAggregate(h, rows);
         if (value === null) {
-            html += '<td class="aggregate-cell is-empty" title="' + tt('该列没有可汇总的数值') + '">—</td>';
+            html += '<td class="aggregate-cell is-empty' + pin + '" title="' + tt('该列没有可汇总的数值') + '">—</td>';
         } else {
-            html += `<td class="aggregate-cell"><span class="aggregate-unit">${unit}</span>${escapeHtml(formatNumber(value))}</td>`;
+            html += `<td class="aggregate-cell${pin}"><span class="aggregate-unit">${unit}</span>${escapeHtml(formatNumber(value))}</td>`;
         }
     }
     return html;

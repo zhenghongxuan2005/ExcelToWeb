@@ -114,6 +114,8 @@ setVar('aggregateMode = "sum"');
 const aggHtml = vm.runInContext('buildAggregateRowHtml(["name","amount"])', ctx);
 check('开启时生成 tfoot.aggregate-row', aggHtml.indexOf('<tfoot>') === 0 && aggHtml.indexOf('aggregate-row') !== -1, aggHtml.slice(0, 60));
 check('汇总行含汇总方式下拉与冻结列占位', aggHtml.indexOf('aggregate-select') !== -1 && aggHtml.indexOf('col-pin-1') !== -1);
+// 首个数据列在汇总行里同样冻结：横向滚动时汇总值不能从冻结列底下滑过去
+check('汇总行首列冻结（col-pin-3）', aggHtml.indexOf('col-pin-3') !== -1);
 check('汇总行渲染出两列数值单元格', (aggHtml.match(/aggregate-cell/g) || []).length >= 2);
 setVar('aggregateMode = "off"');
 

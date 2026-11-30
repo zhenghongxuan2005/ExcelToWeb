@@ -167,12 +167,21 @@ tbody tr:last-child td {
 }
 
 /* ================================================================
-   冻结列（勾选列 + 序号列）
+   冻结列（勾选列 + 序号列 + 首个数据列）
    ----------------------------------------------------------------
-   勾选列宽 36px、序号列宽 44px，「分析」列紧贴其后（left: 36px）。
+   勾选列 36px、序号列 44px，因此首个数据列从 left: 80px 起贴住；
+   偏移是常量而不是测量值 —— 这两列宽度在 render.js 里写死，不会变。
    冻结单元格必须有**不透明**底色，否则横向滚动时下方内容会透出来。
    ================================================================ */
-.col-pin {
+/* 特异性要压过 .editable-cell / .row-index 的 position: relative：
+   那两条规则（cell.css 后加载、table.css 第 57 行）与 .col-pin 同为 (0,1,0)，
+   同权重下后加载者胜，结果就是「表头冻着、数据行在跑」。
+   这里用 (0,1,2) 的 td./th. 前缀钉死，不靠 !important，也不依赖加载顺序。
+   .row-hist-btn / .suggest-list 依赖祖先定位，sticky 同样是定位元素，锚点不变。 */
+.col-pin,
+tbody td.col-pin,
+thead th.col-pin,
+tfoot td.col-pin {
     position: sticky;
 }
 
@@ -184,6 +193,21 @@ tbody tr:last-child td {
     left: 36px;
 }
 
+.col-pin-3 {
+    left: 80px;
+}
+
+/* 窄屏放弃首列冻结：勾选列 + 序号列已经占了 80px，再钉住首列可能吃掉大半屏宽。
+   Excel 在窄窗口里也不硬钉首列，横向滚动本来就是这个尺寸下的交互方式。
+   特异性与上面的 td./th. 规则相同，靠「后出现」取胜。 */
+@media (max-width: 640px) {
+    tbody td.col-pin-3,
+    thead th.col-pin-3 {
+        position: static;
+        box-shadow: none;
+    }
+}
+
 thead th.col-pin {
     z-index: 12;
 }
@@ -193,12 +217,14 @@ tbody td.col-pin {
     background: var(--bg-card);
 }
 
-/* 冻结区与滚动区之间的分隔线 */
-tbody td.col-pin-2 {
+/* 冻结区与滚动区之间的分隔线：画在冻结区最右一列上 */
+tbody td.col-pin-2,
+tbody td.col-pin-3 {
     box-shadow: inset -1px 0 0 var(--border-light);
 }
 
-thead th.col-pin-2 {
+thead th.col-pin-2,
+thead th.col-pin-3 {
     box-shadow: inset -1px 0 0 var(--border-light);
 }
 
@@ -244,7 +270,9 @@ html[data-grid="off"] thead th {
 }
 
 html[data-grid="off"] tbody td.col-pin-2,
-html[data-grid="off"] thead th.col-pin-2 {
+html[data-grid="off"] tbody td.col-pin-3,
+html[data-grid="off"] thead th.col-pin-2,
+html[data-grid="off"] thead th.col-pin-3 {
     box-shadow: none;
 }
 

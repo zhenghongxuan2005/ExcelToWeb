@@ -479,6 +479,11 @@ app.UseMiddleware<ExceptionMiddleware>();
 // 与上面 Microsoft 压 Warning 的 override 互不影响——本中间件走 Serilog 自己的类别）
 app.UseSerilogRequestLogging();
 
+// 安全响应头（CSP / nosniff / Referrer-Policy / X-Frame-Options）。
+// 位置很关键：必须在 UseStaticFiles 之前 —— 静态资源由它短路返回，晚于它的中间件
+// 加不到 index.html 与 *.js 的响应头上。取舍与收益边界见中间件本身的注释。
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
 // 生产环境启用 HTTPS 重定向与 HSTS，但重定向只在「本进程真的监听 HTTPS」时才挂：
 // 容器与 App Service 都是网关层终结 TLS，进程内只有 http://+:8080，
 // 此时 HttpsRedirection 找不到 HTTPS 端口，会给每个请求刷一条

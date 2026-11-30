@@ -153,10 +153,14 @@ function renderTable() {
         // 计算列：表头挂一个 fx 角标并把公式放进 title —— 用户必须能随时看到
         // 「这一列的值是怎么来的」，尤其是它不受手改影响的时候
         const computed = isComputedColumn(h);
-        const fxAttr = computed
-            ? ` class="th-computed" title="${escapeHtml(computedColumnHint(h))}"`
-            : '';
-        html += `<th${fxAttr}${columnWidthStyle(h)}>`;
+        // 首个数据列冻结：表头 / 数据行 / 汇总行三处必须同时加 col-pin-3，
+        // 少一处就会在横向滚动时与相邻列错位（CSS 见 table.css 的 .col-pin-3）
+        const classes = [];
+        if (computed) classes.push('th-computed');
+        if (h === visibleHeaders[0]) classes.push('col-pin', 'col-pin-3');
+        const thAttr = (classes.length ? ` class="${classes.join(' ')}"` : '')
+            + (computed ? ` title="${escapeHtml(computedColumnHint(h))}"` : '');
+        html += `<th${thAttr}${columnWidthStyle(h)}>`;
         html += '<div class="th-inner">';
         html += `<span class="th-sort" title="${tt('点击排序：升序 → 降序 → 取消；按住 Shift 点击可追加为次级排序键')}" `
             + `onclick="sortBy('${escapeHtml(h)}', event.shiftKey)">${escapeHtml(h)}${arrow}${rank}</span>`;
@@ -176,10 +180,12 @@ function renderTable() {
         const row = pageRows[r];
         const actualIndex = rowIndexMap.get(row);
         html += '<tr>';
-        html += `<td class="cell-center"><input type="checkbox" class="row-checkbox" data-index="${actualIndex}" onchange="updateSelectionStats()" /></td>`;
-        html += `<td class="cell-center row-index">${(currentPage - 1) * (pageSize > 0 ? pageSize : 0) + r + 1}`
+        html += `<td class="cell-center col-pin col-pin-1"><input type="checkbox" class="row-checkbox" data-index="${actualIndex}" onchange="updateSelectionStats()" /></td>`;
+        html += `<td class="cell-center row-index col-pin col-pin-2">${(currentPage - 1) * (pageSize > 0 ? pageSize : 0) + r + 1}`
             + `<button type="button" class="row-hist-btn" title="${tt('本行变更历史')}" onclick="openRowHistory(${actualIndex}, event)"><svg class="icon icon-sm"><use href="#i-clock"/></svg></button></td>`;
-        for (const key of visibleHeaders) {
+        for (let c = 0; c < visibleHeaders.length; c++) {
+            const key = visibleHeaders[c];
+            const pin = c === 0 ? ' col-pin col-pin-3' : '';
             const val = row[key] !== undefined && row[key] !== null ? row[key] : '';
             const bgColor = getColorForValue(key, val);
             const highlight = cellMatchesSearch(key, val) ? ' search-hit' : '';
@@ -188,7 +194,7 @@ function renderTable() {
             // 命中颜色规则时以规则色为准，不再叠加状态标签（两者都是底色，会互相打架）
             const tag = bgColor ? '' : statusTagClass(val);
 
-            html += `<td class="editable-cell${highlight}${computed ? ' cell-computed' : ''}${tag}"${style}>`;
+            html += `<td class="editable-cell${highlight}${computed ? ' cell-computed' : ''}${tag}${pin}"${style}>`;
 
             // 计算列仍然渲染成 .cell-input —— 一批模块（选区 / 填充柄 / 键盘导航 /
             // 粘贴）是按「每列一个 .cell-input」的位置关系定位的，少渲染一个就会整列错位。
