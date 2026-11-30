@@ -184,6 +184,9 @@ function saveColumnStructure() {
             for (const k of Object.keys(columnWidths)) {
                 if (!nameSet.has(k)) delete columnWidths[k];
             }
+            for (const k of Object.keys(columnFormats)) {
+                if (!nameSet.has(k)) delete columnFormats[k];
+            }
             refreshData();
         })
         .catch(err => showToast('❌ ' + tt('更新失败：{msg}', { msg: err.message }), 'error'));

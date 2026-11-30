@@ -155,7 +155,7 @@ public class SaveTableDataDto
 }
 
 /// <summary>
-/// 单列的视图元数据。只保存用户显式调整过的偏好（列宽 / 是否隐藏），以及计算列的公式。
+/// 单列的视图元数据。只保存用户显式调整过的偏好（列宽 / 隐藏 / 单元格格式），以及计算列的公式。
 /// 列的数据类型（数字 / 日期 / 文本）在导出时按数据实时推断，不落库。
 /// </summary>
 public class ColumnMetaDto
@@ -172,6 +172,22 @@ public class ColumnMetaDto
     /// 所以不存在「算好的值和源数据对不上」的可能。
     /// </summary>
     public string? Expr { get; set; }
+
+    /// <summary>列级对齐：left / center / right。null 表示默认（左对齐）</summary>
+    public string? Align { get; set; }
+
+    /// <summary>列级字号（px）：12 小 / 13 标准 / 15 大。null 表示默认字号</summary>
+    public int? FontSize { get; set; }
+
+    /// <summary>
+    /// 列级数字格式：general / thousand / decimal2 / percent。null 表示常规（原样显示）。
+    /// 它只影响**显示与导出**，不改 DataJson 里的原值 —— 否则编辑一次就会把
+    /// 「1,234.50」这种带格式的串写回库里，再也算不了数。
+    /// </summary>
+    public string? NumberFormat { get; set; }
+
+    /// <summary>是否自动换行：长文本折行显示，行高随内容变化</summary>
+    public bool Wrap { get; set; }
 }
 
 /// <summary>

@@ -26,6 +26,7 @@ function applyColumnMeta(meta) {
     hiddenColumns = [];
     columnWidths = {};
     columnExprs = {};
+    columnFormats = {};
 
     if (!meta) return;
 
@@ -38,6 +39,15 @@ function applyColumnMeta(meta) {
 
         // 计算列：公式随元数据下发，前端据此判断哪些格子只读
         if (item.expr) columnExprs[name] = String(item.expr);
+
+        // 列级格式：四项里任意一项有值才记一条，渲染时按需加 class / 显示层
+        const fmt = {};
+        if (item.align) fmt.align = String(item.align);
+        const fontSize = parseInt(item.fontSize);
+        if (fontSize > 0) fmt.fontSize = fontSize;
+        if (item.numberFormat) fmt.numberFormat = String(item.numberFormat);
+        if (item.wrap) fmt.wrap = true;
+        if (Object.keys(fmt).length > 0) columnFormats[name] = fmt;
     }
 }
 
@@ -51,11 +61,19 @@ function collectColumnMeta() {
     for (const name of currentHeaders) {
         const hidden = hiddenColumns.indexOf(name) !== -1;
         const width = columnWidths[name];
-        if (!hidden && !width) continue;
+        const fmt = columnFormats[name];
+        const hasFmt = !!fmt && Object.keys(fmt).length > 0;
+        if (!hidden && !width && !hasFmt) continue;
 
         meta[name] = {};
         if (width) meta[name].width = width;
         if (hidden) meta[name].hidden = true;
+        if (hasFmt) {
+            if (fmt.align) meta[name].align = fmt.align;
+            if (fmt.fontSize) meta[name].fontSize = fmt.fontSize;
+            if (fmt.numberFormat) meta[name].numberFormat = fmt.numberFormat;
+            if (fmt.wrap) meta[name].wrap = true;
+        }
     }
 
     return meta;
@@ -102,5 +120,6 @@ function resetColumnMeta() {
     hiddenColumns = [];
     columnWidths = {};
     columnExprs = {};
+    columnFormats = {};
     _metaSaveFailed = false;
 }

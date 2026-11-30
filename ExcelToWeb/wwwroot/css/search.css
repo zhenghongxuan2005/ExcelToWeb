@@ -141,6 +141,28 @@
         box-shadow: var(--focus-ring);
     }
 
+/* 每列一个「Aa」入口：打开列格式弹窗（对齐 / 字号 / 数字格式 / 换行） */
+.column-format-btn {
+    flex-shrink: 0;
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-3);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+    .column-format-btn:hover {
+        color: var(--primary);
+        border-color: var(--border);
+        background: var(--bg-card);
+    }
+
 /* ===== 查找 / 替换弹窗 ===== */
 .find-row {
     display: flex;

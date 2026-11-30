@@ -198,8 +198,10 @@ function renderTable() {
             const computed = isComputedColumn(key);
             // 命中颜色规则时以规则色为准，不再叠加状态标签（两者都是底色，会互相打架）
             const tag = bgColor ? '' : statusTagClass(val);
+            // 列级格式只影响呈现：class 管对齐 / 字号 / 换行，展示层管数字格式
+            const fmt = typeof columnFormats !== 'undefined' ? columnFormats[key] : null;
 
-            html += `<td class="editable-cell${highlight}${computed ? ' cell-computed' : ''}${tag}${pin}"${style}>`;
+            html += `<td class="editable-cell${highlight}${computed ? ' cell-computed' : ''}${tag}${pin}${formatCellClass(fmt)}"${style}>`;
 
             // 计算列仍然渲染成 .cell-input —— 一批模块（选区 / 填充柄 / 键盘导航 /
             // 粘贴）是按「每列一个 .cell-input」的位置关系定位的，少渲染一个就会整列错位。
@@ -207,11 +209,13 @@ function renderTable() {
             if (computed) {
                 html += `<input class="cell-input cell-input-locked" type="text" value="${escapeHtml(val)}" `
                     + `data-index="${actualIndex}" data-key="${escapeHtml(key)}" title="${escapeHtml(computedColumnHint(key))}" readonly />`;
+                html += cellViewHtml(val, fmt);
                 html += '</td>';
                 continue;
             }
 
             html += `<input class="cell-input" type="text" value="${escapeHtml(val)}" data-index="${actualIndex}" data-key="${escapeHtml(key)}" autocomplete="off"${canEditCells() ? '' : ' readonly'} />`;
+            html += cellViewHtml(val, fmt);
             const suggestions = suggestionsMap[key] || [];
             if (suggestions.length > 0) {
                 html += '<div class="suggest-list" style="display:none;">';
@@ -324,6 +328,7 @@ function renderTable() {
             const key = inp.dataset.key;
             if (!isNaN(idx) && currentRows[idx]) {
                 currentRows[idx][key] = inp.value;
+                syncCellDisplay(inp);
             }
 
             if (list) {
@@ -351,6 +356,9 @@ function renderTable() {
         // 失焦：记录历史 + 隐藏建议
         input.addEventListener('blur', e => {
             const inp = e.target;
+            // 建议项点击、粘贴等路径会直接改 inp.value 再触发 blur，
+            // 它们不经过 input 事件，展示层必须在这里再同步一次
+            syncCellDisplay(inp);
             const idx = parseInt(inp.dataset.index);
             const key = inp.dataset.key;
             if (!isNaN(idx) && currentRows[idx]) {
@@ -399,4 +407,55 @@ function renderTable() {
     });
 
     updateUndoButtons();
+}
+
+// ================================================================
+// 列级单元格格式（显示层）
+// ----------------------------------------------------------------
+// 格式只改变「看到的样子」，currentRows 里始终是原值。
+//   对齐 / 字号    → td 上加 class，输入框与展示层一起跟随
+//   数字格式       → 额外渲染一个 .cell-view 盖在输入框上，聚焦编辑时让位
+//   自动换行       → 展示层回到文档流里撑起行高，输入框改为绝对定位、聚焦才浮出
+// 这样无论哪种格式，输入框的 value 永远是原值，保存 / 撤销 / 复制都不会写进格式化串。
+// ================================================================
+
+/** 列级格式 -> td 的 class；没有格式时返回空串，保持原有渲染 */
+function formatCellClass(fmt) {
+    if (!fmt) return '';
+
+    let cls = '';
+    if (fmt.align === 'center') cls += ' fmt-align-center';
+    else if (fmt.align === 'right') cls += ' fmt-align-right';
+
+    if (fmt.fontSize && fmt.fontSize < 13) cls += ' fmt-fs-sm';
+    else if (fmt.fontSize && fmt.fontSize > 13) cls += ' fmt-fs-lg';
+
+    if (fmt.numberFormat) cls += ' has-format';
+    if (fmt.wrap) cls += ' fmt-wrap';
+    return cls;
+}
+
+/** 需要展示层时返回 .cell-view；普通列返回空串，不额外生成 DOM */
+function cellViewHtml(val, fmt) {
+    if (!fmt || (!fmt.numberFormat && !fmt.wrap)) return '';
+    const text = fmt.numberFormat ? formatCellValue(val, fmt.numberFormat) : val;
+    return `<span class="cell-view">${escapeHtml(text)}</span>`;
+}
+
+/**
+ * 同步展示层文本。
+ * 只改值、不增删行时表格不整表重绘（项目红线），所以 input / blur 两条写入路径
+ * 必须手动刷新 .cell-view —— 否则把 1234.5 改成 999.9，失焦后界面仍显示 1,234.50。
+ * 建议项点击、粘贴等直接赋值 inp.value 的路径会 dispatch blur，同样被这里覆盖。
+ */
+function syncCellDisplay(inp) {
+    if (!inp || !inp.parentElement) return;
+    const view = inp.parentElement.querySelector('.cell-view');
+    if (!view) return;
+
+    const key = inp.dataset.key;
+    const fmt = typeof columnFormats !== 'undefined' ? columnFormats[key] : null;
+    view.textContent = (fmt && fmt.numberFormat)
+        ? formatCellValue(inp.value, fmt.numberFormat)
+        : inp.value;
 }

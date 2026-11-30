@@ -84,7 +84,7 @@ public class ExcelExportService
                 var raw = data[r].TryGetValue(key, out var v) ? v?.ToString() ?? string.Empty : string.Empty;
                 var cell = worksheet.Cells[r + 2, c + 1];
 
-                WriteCell(cell, raw, kinds[c]);
+                WriteCell(cell, raw, kinds[c], meta.TryGetValue(key, out var columnMeta) ? columnMeta.NumberFormat : null);
                 ApplyRuleColor(cell, colorRules, key, raw);
             }
         }
@@ -177,11 +177,25 @@ public class ExcelExportService
     /// 把一个值写进单元格。数字列写数值、日期列写日期（都带上格式串），
     /// 其余一律按文本写 —— 文本可以承载前导零与超长数字，写数值则会静默损坏。
     /// </summary>
-    private static void WriteCell(ExcelRange cell, string raw, ColumnKind kind)
+    private static void WriteCell(ExcelRange cell, string raw, ColumnKind kind, string? numberFormat)
     {
         if (string.IsNullOrEmpty(raw))
         {
             cell.Value = null;
+            return;
+        }
+
+        // 用户显式选过数字格式就按格式写 —— 优先级高于下面的类型推断。
+        // 数字解析不出来时继续走推断分支，不把文本硬转成数字。
+        if (!string.IsNullOrEmpty(numberFormat) && TryParseNumber(raw, out var formatted))
+        {
+            cell.Value = formatted;
+            cell.Style.Numberformat.Format = numberFormat switch
+            {
+                "decimal2" => "#,##0.00",
+                "percent" => "0.00%",
+                _ => "#,##0.##########"      // thousand：千分位但去掉无意义的尾随零
+            };
             return;
         }
 
@@ -228,7 +242,8 @@ public class ExcelExportService
         }
     }
 
-    /// <summary>列宽按用户偏好设置（px -> Excel 字符数），隐藏列一并隐藏；未设置的列按内容自适应</summary>
+    /// <summary>列宽按用户偏好设置（px -> Excel 字符数），隐藏列一并隐藏；未设置的列按内容自适应。
+    /// 列级格式（对齐 / 字号 / 换行）同样跟着导出 —— 界面里看到什么，导出件就该是什么。</summary>
     private static void ApplyColumnLayout(
         ExcelWorksheet worksheet, List<string> headers, Dictionary<string, ColumnMetaDto> meta)
     {
@@ -248,6 +263,22 @@ public class ExcelExportService
             }
 
             if (setting?.Hidden == true) column.Hidden = true;
+
+            if (setting?.Align != null)
+            {
+                column.Style.HorizontalAlignment = setting.Align switch
+                {
+                    "center" => ExcelHorizontalAlignment.Center,
+                    "right" => ExcelHorizontalAlignment.Right,
+                    _ => ExcelHorizontalAlignment.Left
+                };
+            }
+
+            // 前端字号是 px、Excel 是 pt：13px ≈ 9.75pt（EPPlus 的 Font.Size 是 float）
+            if (setting?.FontSize != null)
+                column.Style.Font.Size = (float)Math.Round(setting.FontSize.Value * 0.75, 1);
+
+            if (setting?.Wrap == true) column.Style.WrapText = true;
         }
     }
 

@@ -273,6 +273,9 @@ function renderColumnMenu() {
         html += `<label class="column-check"><input type="checkbox"${checked} onchange="toggleColumn('${escapeHtml(h)}')"> ${escapeHtml(h)}</label>`;
         html += `<input type="number" class="column-width" min="60" max="600" step="10" placeholder="${tt('宽')}" value="${width}" `
             + `title="${tt('列宽（px，留空为自动）')}" onchange="setColumnWidth('${escapeHtml(h)}', this.value)">`;
+        // 列名走 data-col：表头里带单引号时，拼进 onclick 的字符串会被解析成语法错误
+        html += `<button type="button" class="column-format-btn" data-col="${escapeHtml(h)}" `
+            + `title="${tt('列格式')}" onclick="openColumnFormat(this.dataset.col)">Aa</button>`;
         html += '</div>';
     }
     html += '<div class="dropdown-footer"><button class="dropdown-item" onclick="showAllColumns()">' + tt('全部显示') + '</button></div>';

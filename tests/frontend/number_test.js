@@ -6,7 +6,8 @@ const { createHarness } = require('./helpers/dom-harness');
 
 const H = createHarness({
     files: ['state.js', 'utils.js', 'view.js', 'fill-handle.js'],
-    api: ['parseSafeNumber', 'isSafeNumber', 'isNumericColumn', 'compareValues', 'fillNumber', 'fillSeries']
+    api: ['parseSafeNumber', 'isSafeNumber', 'isNumericColumn', 'compareValues', 'fillNumber', 'fillSeries',
+        'formatCellValue']
 });
 const { api, ctx, read, check, setTable, summary } = H;
 
@@ -69,5 +70,23 @@ check('千分位序列按等差延续',
 check('编号序列仍按文本循环复制',
     api.fillSeries(['007', '008'], 2).join(',') === '007,008', api.fillSeries(['007', '008'], 2).join(','));
 check('普通数列不受影响', api.fillSeries(['1', '2', '3'], 1)[0] === '4');
+
+console.log('\n[6] 列级数字格式：与 xlsx 导出一一对应');
+// 同一个值，页面显示与导出件格式串必须给出相同的数，否则「一份数据两种长相」。
+// 服务端格式串：thousand #,##0.########## / decimal2 #,##0.00 / percent 0.00%
+check('常规：原样返回', api.formatCellValue('1234.5678', 'general') === '1234.5678');
+check('千分位保留小数（与导出 10 位一致）',
+    api.formatCellValue('1234.5678', 'thousand') === '1,234.5678',
+    api.formatCellValue('1234.5678', 'thousand'));
+check('千分位：整数不带多余小数', api.formatCellValue('1234', 'thousand') === '1,234');
+check('两位小数：固定两位且带千分位',
+    api.formatCellValue('1234.5', 'decimal2') === '1,234.50',
+    api.formatCellValue('1234.5', 'decimal2'));
+check('百分比：0.25 -> 25.00%（与导出 0.00% 一致）',
+    api.formatCellValue('0.25', 'percent') === '25.00%',
+    api.formatCellValue('0.25', 'percent'));
+check('前导零编号不被格式化弄坏', api.formatCellValue('007', 'decimal2') === '007');
+check('文本原样返回', api.formatCellValue('华东', 'thousand') === '华东');
+check('空值返回空串', api.formatCellValue('', 'percent') === '');
 
 summary();

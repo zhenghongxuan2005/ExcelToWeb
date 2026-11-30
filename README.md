@@ -3,7 +3,7 @@
 [![CI](https://github.com/zhenghongxuan2005/ExcelToWeb/actions/workflows/ci.yml/badge.svg)](https://github.com/zhenghongxuan2005/ExcelToWeb/actions)
 [![Open in Codespaces](https://img.shields.io/badge/Open_in-Codespaces-24292f?logo=github&logoColor=white)](https://codespaces.new/zhenghongxuan2005/ExcelToWeb)
 
-把 Excel 表格搬到浏览器里：上传 `.xlsx` / `.csv` 自动建表，在线编辑、规则校验、条件配色，再导出回 Excel —— 一套完整的「Excel → Web」轻量数据工具。
+把 Excel 里的**数据**搬到浏览器里：上传 `.xlsx` / `.csv` 自动建表，在线编辑、规则校验、条件配色，再导出回 Excel —— 一套完整的「Excel → Web」轻量数据工具。
 
 后端 ASP.NET Core Web API + EF Core + SQL Server，前端零构建原生 HTML/CSS/JavaScript（唯一外部运行时依赖是看板按需从 CDN 加载的 ECharts），静态文件由后端直接托管，一条命令即可跑起来。
 
@@ -70,6 +70,7 @@ dotnet run --project ExcelToWeb
 ### 表格
 - **导入**：Excel 与 CSV 共用同一条链路 —— 编码自动识别（UTF-8 BOM → 严格 UTF-8 → GBK，中文 Excel 导出的 CSV 直接可用）、分隔符按首行检测、日期从 Excel 序列号转 `yyyy-MM-dd`、合并单元格铺平入库并在导出时还原
 - **编辑**：单元格编辑、区域拖选与粘贴、填充柄（复制或等差数列）、查找替换、撤销重做。搜索 / 排序 / 分页只做显示层裁剪，不改写底层数据，编辑始终作用于真实行
+- **列视图与格式**：列宽、显隐与列级格式（对齐 / 字号 / 数字格式 / 自动换行）都随表格存服务端，换设备一致；格式只影响显示与导出，导出件会带上同样的数字格式、对齐与换行，格子里存的始终是原值
 
 ### 计算与规则
 - **计算列**：在列上写受限表达式（`[单价] * [数量]`、`IF([数量] > 10, "大单", "小单")`），值不落库、每次读取实时计算，因此不会出现「算好的值与源数据对不上」
@@ -226,6 +227,7 @@ flowchart LR
 | [docs/STRUCTURE.md](docs/STRUCTURE.md) | 目录分工与三类核心表的关系 |
 | [docs/CONFIG.md](docs/CONFIG.md) | 所有可配项的默认值、改法与常见问题 |
 | [docs/QUERYSPEC.md](docs/QUERYSPEC.md) | 列表查询契约的设计稿：现状盘点、非目标、分期与升级路径 |
+| [docs/PROJECT-REVIEW.md](docs/PROJECT-REVIEW.md) | 项目现状审计：规模与质量基线、能力边界、进行中的交付与剩余工作 |
 | [QA_FINDINGS.md](QA_FINDINGS.md) | 27 条自测记录：发现的问题、根因、修法与教训 |
 
 ## 许可

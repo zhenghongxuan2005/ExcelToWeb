@@ -89,12 +89,25 @@ public class ColumnMetaService
             stored.TryGetValue(name, out var existing);
             var expr = existing?.Expr;
 
-            if (!width.HasValue && !hidden && string.IsNullOrEmpty(expr)) continue;
-            clean[name] = new ColumnMetaDto { Width = width, Hidden = hidden, Expr = expr };
+            var item = new ColumnMetaDto
+            {
+                Width = width,
+                Hidden = hidden,
+                Expr = expr,
+                // 非法值一律归一成默认（不整单拒绝）：一个坏字段不该让整次保存失败
+                Align = NormalizeAlign(meta?.Align),
+                FontSize = NormalizeFontSize(meta?.FontSize),
+                NumberFormat = NormalizeNumberFormat(meta?.NumberFormat),
+                Wrap = meta?.Wrap ?? false
+            };
+
+            if (IsDefault(item)) continue;
+            clean[name] = item;
         }
 
-        // 计算列即使没调过列宽也不会出现在请求里，必须补回来 ——
-        // 否则「点开列设置再保存一次」这种动作就会顺手删掉用户的公式
+        // 计算列即使没调过任何偏好也不会出现在请求里，必须把库里那份补回来 ——
+        // 否则「点开列设置再保存一次」这种动作就会顺手删掉用户的公式与格式。
+        // 这里整条拷贝而不是只拷 Expr：格式同样属于「请求里没有、不能丢」的部分。
         foreach (var pair in stored)
         {
             if (clean.Count >= MaxEntries) break;
@@ -102,12 +115,33 @@ public class ColumnMetaService
             if (string.IsNullOrEmpty(pair.Value?.Expr)) continue;
             if (!headers.Contains(pair.Key)) continue;
 
-            clean[pair.Key] = new ColumnMetaDto { Expr = pair.Value.Expr };
+            clean[pair.Key] = pair.Value;
         }
 
         await _repository.SaveColumnMetaAsync(table, Serialize(clean));
         return ApiResponse.Ok("列设置已保存");
     }
+
+    /// <summary>列级格式的合法取值。前端只提供这几档，这里再挡一次 —— 元数据是用户可写的。</summary>
+    private static readonly string[] Aligns = { "left", "center", "right" };
+    private static readonly string[] NumberFormats = { "general", "thousand", "decimal2", "percent" };
+
+    private static string? NormalizeAlign(string? align) =>
+        align != null && Array.IndexOf(Aligns, align) >= 0 ? align : null;
+
+    /// <summary>字号夹到 10~24px：太小看不见，太大会把行撑坏</summary>
+    private static int? NormalizeFontSize(int? size) =>
+        size.HasValue ? Math.Clamp(size.Value, 10, 24) : null;
+
+    /// <summary>general 等价于「不设置」，归一成 null，避免 JSON 里出现无意义的键</summary>
+    private static string? NormalizeNumberFormat(string? format) =>
+        format != null && format != "general" && Array.IndexOf(NumberFormats, format) >= 0 ? format : null;
+
+    /// <summary>全默认的列不写进 JSON，避免元数据随列数无意义膨胀</summary>
+    private static bool IsDefault(ColumnMetaDto item) =>
+        !item.Width.HasValue && !item.Hidden && !item.Wrap
+        && item.Align == null && item.FontSize == null && item.NumberFormat == null
+        && string.IsNullOrEmpty(item.Expr);
 
     /// <summary>序列化列元数据；没有任何要保存的内容时返回 null（存 null 而不是 "{}"）</summary>
     public static string? Serialize(Dictionary<string, ColumnMetaDto> meta) =>
@@ -178,9 +212,7 @@ public class ColumnMetaService
         // 公式被清掉后可能变成「全默认」条目，顺手删掉，别在 JSON 里留垃圾键
         foreach (var name in result.Keys.ToList())
         {
-            var item = result[name];
-            if (item == null || item.Width != null || item.Hidden || !string.IsNullOrEmpty(item.Expr)) continue;
-            result.Remove(name);
+            if (result[name] == null || IsDefault(result[name])) result.Remove(name);
         }
 
         return result;

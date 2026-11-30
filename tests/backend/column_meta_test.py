@@ -221,6 +221,37 @@ data = get_data(base_id)
 check("columnMeta 随 query 一起下发", bool(data.get("columnMeta")), list(data.keys()))
 
 # ============================================================
+print("\n[1b] 列级格式：保存 / 读回 / 非法值归一")
+# ============================================================
+st, r = call("PUT", "/excel/column-meta",
+             {"tableId": base_id,
+              "meta": {"名称": {"numberFormat": "decimal2", "align": "right",
+                                "fontSize": 15, "wrap": True}}},
+             token=token)
+check("保存列格式成功", st == 200 and r.get("success"), r)
+
+item = get_meta(base_id).get("名称", {})
+check("读回数字格式", item.get("numberFormat") == "decimal2", item)
+check("读回对齐", item.get("align") == "right", item)
+check("读回字号", item.get("fontSize") == 15, item)
+check("读回自动换行", item.get("wrap") is True, item)
+
+# 非法值一律归一成默认，且不能让整次保存失败
+st, r = call("PUT", "/excel/column-meta",
+             {"tableId": base_id,
+              "meta": {"名称": {"align": "middle", "fontSize": 999, "numberFormat": "money"}}},
+             token=token)
+check("含非法格式的保存仍然成功", st == 200 and r.get("success"), r)
+item = get_meta(base_id).get("名称", {})
+check("非法对齐被丢弃", item.get("align") is None, item)
+check("超大字号被夹到 24", item.get("fontSize") == 24, item)
+check("非法数字格式被丢弃", item.get("numberFormat") is None, item)
+
+call("PUT", "/excel/column-meta",
+     {"tableId": base_id, "meta": {"名称": {"numberFormat": "general"}}}, token=token)
+check("general 等价于不设置，不落库", "名称" not in get_meta(base_id), get_meta(base_id))
+
+# ============================================================
 print("\n[2] 未知列名丢弃 / 列宽夹取 / 默认值不落库")
 # ============================================================
 st, r = call("PUT", "/excel/column-meta",
@@ -304,9 +335,12 @@ exp_id = upload("p2_export.xlsx", HEADERS, ROWS)
 check("导出用表上传成功", isinstance(exp_id, int))
 created.append(exp_id)
 
-# 设列宽与隐藏，让导出的 <cols> 有据可查
+# 设列宽、隐藏与列级格式，让导出的 <cols> / 样式有据可查
 call("PUT", "/excel/column-meta",
-     {"tableId": exp_id, "meta": {"名称": {"width": 200}, "数量": {"hidden": True}}},
+     {"tableId": exp_id,
+      "meta": {"名称": {"width": 200}, "数量": {"hidden": True},
+               "单价": {"numberFormat": "decimal2", "align": "right",
+                        "fontSize": 15, "wrap": True}}},
      token=token)
 
 # 条件格式：数量 0~5 -> 红色（第 2 行「乙」的数量 3 应命中）
@@ -356,6 +390,16 @@ attrs, inner = cell("E2")
 check("日期列写成日期值（带样式索引）", attrs is not None and 's="' in attrs and "<v>" in inner,
       attrs + " | " + inner)
 check("日期格式进入样式表", "yyyy-mm-dd" in styles)
+
+# 列级格式：界面里看到什么，导出件就该是什么
+# 注：#,##0.00 是 Excel 内置格式 id=4，EPPlus 直接写 id 而不再重复写 formatCode
+check("显式数字格式（两位小数）进入样式表", 'numFmtId="4"' in styles, styles[:400])
+attrs_c, _ = cell("C2")
+check("单价单元格挂上格式样式索引", attrs_c is not None and 's="' in attrs_c, attrs_c)
+check("列级对齐进入样式表", 'horizontal="right"' in styles)
+check("列级自动换行进入样式表",
+      re.search(r'<alignment[^>]*wrapText="(1|true)"', styles) is not None, styles[:300])
+check("列级字号进入样式表（15px → 11.25pt，EPPlus 存成 11.2）", 'sz val="11.2"' in styles)
 
 cols_match = re.search(r"<cols>(.*?)</cols>", sheet, re.S)
 cols = cols_match.group(1) if cols_match else ""

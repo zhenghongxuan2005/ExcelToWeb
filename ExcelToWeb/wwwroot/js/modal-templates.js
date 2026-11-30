@@ -100,6 +100,55 @@
         </div>
     </div>
 
+    <!-- ===== 列格式弹窗 ===== -->
+    <div id="columnFormatModal" class="modal">
+        <div class="modal-card modal-sm">
+            <button class="modal-close" aria-label="关闭弹窗" onclick="closeColumnFormat()"><svg class="icon"><use href="#i-x"/></svg></button>
+            <h3 class="modal-title" style="font-size:17px;">列格式：<span id="columnFormatName"></span></h3>
+            <p class="modal-sub">只改变显示与导出，不改单元格里的原始数据。</p>
+
+            <div class="field">
+                <label class="field-label">数字格式</label>
+                <select id="columnFormatNumber" class="select">
+                    <option value="general">常规（原样显示）</option>
+                    <option value="thousand">千分位（1,234.5）</option>
+                    <option value="decimal2">两位小数（1,234.50）</option>
+                    <option value="percent">百分比（25%）</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label class="field-label">对齐</label>
+                <select id="columnFormatAlign" class="select">
+                    <option value="">默认对齐</option>
+                    <option value="left">左对齐</option>
+                    <option value="center">居中</option>
+                    <option value="right">右对齐</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label class="field-label">字号</label>
+                <select id="columnFormatFont" class="select">
+                    <option value="">默认字号</option>
+                    <option value="12">小号</option>
+                    <option value="13">标准号</option>
+                    <option value="15">大号</option>
+                </select>
+            </div>
+
+            <label class="column-check" style="margin-top:10px;">
+                <input type="checkbox" id="columnFormatWrap"> 自动换行（长文本折行显示）
+            </label>
+
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="clearColumnFormat()">清除格式</button>
+                <button class="btn btn-outline" onclick="closeColumnFormat()">取消</button>
+                <button class="btn btn-primary" onclick="applyColumnFormat()">应用</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ===== 批量编辑弹窗 ===== -->
     <div id="batchModal" class="modal">
         <div class="modal-card modal-sm">

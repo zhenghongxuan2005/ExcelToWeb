@@ -67,6 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
             closeHistoryModal();
             closeSheetPicker();
             closePivotModal();
+            closeColumnFormat();
         }
     });
 });
@@ -140,6 +141,8 @@ Object.assign(window, {
     // 列管理（增删改移）
     openColumnModal, closeColumnModal, addColumnRow, removeColumnRow, moveColumnRow,
     onColumnDraftInput, saveColumnStructure,
+    // 列级单元格格式
+    openColumnFormat, closeColumnFormat, applyColumnFormat, clearColumnFormat,
     // 计算列（公式编辑）
     openFormulaEditor, closeFormulaEditor, onFormulaInput, applyFormulaDraft,
     clearFormulaDraft, insertFormulaColumn, insertFormulaFunction,

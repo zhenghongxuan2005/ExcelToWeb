@@ -35,6 +35,124 @@
     }
 
 /* ================================================================
+   列级单元格格式（列元数据里的 align / fontSize / numberFormat / wrap）
+   ----------------------------------------------------------------
+   数字格式与自动换行需要一个「展示层」：文字由 .cell-view 呈现，输入框只负责编辑。
+   输入框的 value 永远是原值，格式化只发生在显示层 —— 否则编辑一次就会把
+   「1,234.50」写回库里，之后既算不了数也筛不了。
+   ================================================================ */
+td.has-format,
+td.fmt-wrap {
+    position: relative;
+}
+
+td.fmt-fs-sm .cell-input,
+td.fmt-fs-sm .cell-view {
+    font-size: 12px;
+}
+
+td.fmt-fs-lg .cell-input,
+td.fmt-fs-lg .cell-view {
+    font-size: 15px;
+}
+
+td.fmt-align-center .cell-input {
+    text-align: center;
+}
+
+td.fmt-align-right .cell-input {
+    text-align: right;
+}
+
+.cell-view {
+    color: var(--text-1);
+    white-space: nowrap;
+}
+
+/* 数字格式：展示层盖住输入框、文字透明；聚焦编辑时交换。
+   绝对定位从 padding box 起算，所以这里用 19px 补回 td padding(12) + input 边框(1) + padding(6) */
+td.has-format:not(.fmt-wrap) .cell-view {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 19px;
+    pointer-events: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+td.has-format:not(.fmt-wrap) .cell-input {
+    color: transparent;
+    caret-color: var(--text-1);
+}
+
+td.has-format:not(.fmt-wrap):focus-within .cell-input {
+    color: var(--text-1);
+}
+
+td.has-format:not(.fmt-wrap):focus-within .cell-view {
+    display: none;
+}
+
+/* 对齐同样作用于展示层（它是 flex 容器，靠 justify-content 对齐） */
+td.fmt-align-center .cell-view {
+    justify-content: center;
+    text-align: center;
+}
+
+td.fmt-align-right .cell-view {
+    justify-content: flex-end;
+    text-align: right;
+}
+
+/* 自动换行：展示层回到文档流撑起行高，输入框绝对定位、聚焦才浮出 */
+td.fmt-wrap .cell-view {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    /* 在文档流里，文字起点只差 input 的边框(1) + padding(6)，td 的 12px 已经生效 */
+    padding: 9px 7px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    box-sizing: border-box;
+}
+
+td.fmt-wrap .cell-input {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: auto;
+    min-width: 0;
+    opacity: 0;
+}
+
+td.fmt-wrap:focus-within .cell-input {
+    opacity: 1;
+    background: var(--bg-card);
+}
+
+/* 编辑时隐藏文字但保留占位，否则行高会在聚焦瞬间塌掉 */
+td.fmt-wrap:focus-within .cell-view {
+    visibility: hidden;
+}
+
+html[data-density="compact"] td.fmt-wrap .cell-view {
+    min-height: 36px;
+    padding: 5px 7px;
+}
+
+html[data-density="spacious"] td.fmt-wrap .cell-view {
+    min-height: 54px;
+    padding: 13px 7px;
+}
+
+/* ================================================================
    状态值标签（render.js 判定）
    ----------------------------------------------------------------
    「已完成 / 未完成 / 进行中」这类短状态值直接以胶囊呈现，

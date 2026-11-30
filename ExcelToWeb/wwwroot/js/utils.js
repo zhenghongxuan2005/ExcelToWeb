@@ -129,6 +129,35 @@ function isSafeNumber(text) {
     return parseSafeNumber(text) !== null;
 }
 
+/**
+ * 列级数字格式：把原值渲染成展示文本。
+ * 只用于显示层（单元格展示 span、与导出口径一致），**绝不写回 currentRows** ——
+ * 否则编辑一次就会把 "1,234.50" 存进库里，之后既算不了数、也筛不了。
+ *
+ * 解析不出数字时原样返回：编号 "007"、18 位单号这类值不能被「格式化」弄坏。
+ * 三档的小数位口径必须与 ExcelExportService.WriteCell 一一对应，否则
+ * 同一个值在界面和导出件里会显示成两个数：
+ *   thousand -> #,##0.##########（最多 10 位）   decimal2 -> #,##0.00   percent -> 0.00%
+ */
+function formatCellValue(raw, format) {
+    if (!format || format === 'general') return raw;
+    if (raw === null || raw === undefined || raw === '') return '';
+
+    const n = parseSafeNumber(raw);
+    if (n === null) return raw;
+
+    switch (format) {
+        case 'thousand':
+            return n.toLocaleString('zh-CN', { maximumFractionDigits: 10 });
+        case 'decimal2':
+            return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        case 'percent':
+            return (n * 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+        default:
+            return raw;
+    }
+}
+
 /** 判定某列是否为数值列：抽样非空值必须全部可安全数值化（用于颜色规则选列、统计栏） */
 function isNumericColumn(name) {
     if (!name || currentRows.length === 0) return false;

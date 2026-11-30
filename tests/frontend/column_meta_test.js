@@ -169,6 +169,30 @@ function runTimers() {
     await tick();
     check('reset 后旧定时器不会把上一张表的偏好写出去', calls.saved.length === 0, JSON.stringify(calls.saved));
 
+    console.log('\n[6] 列级格式：应用 / 收集 / 重置');
+    setState({ tableId: 1, headers: ['名称', '数量'] });
+    api.applyColumnMeta({
+        '名称': { align: 'right', fontSize: 15, numberFormat: 'decimal2', wrap: true },
+        '数量': { width: 180 }
+    });
+    const fmt = read('columnFormats')['名称'];
+    check('四项格式都被应用', fmt && fmt.align === 'right' && fmt.fontSize === 15
+        && fmt.numberFormat === 'decimal2' && fmt.wrap === true, JSON.stringify(fmt));
+    const collected = api.collectColumnMeta();
+    check('收集时数字格式带回', collected['名称'].numberFormat === 'decimal2');
+    check('收集时对齐带回', collected['名称'].align === 'right');
+    check('收集时字号带回', collected['名称'].fontSize === 15);
+    check('收集时换行带回', collected['名称'].wrap === true);
+    check('列宽与格式互不干扰', collected['数量'].width === 180 && collected['数量'].align === undefined);
+
+    api.applyColumnMeta({ '名称': {} });
+    check('全默认格式不会收集出垃圾键', Object.keys(api.collectColumnMeta()).length === 0,
+        JSON.stringify(api.collectColumnMeta()));
+
+    setState({ tableId: 1, headers: ['名称'] });
+    api.resetColumnMeta();
+    check('reset 清空列格式', Object.keys(read('columnFormats')).length === 0);
+
     console.log('\n================ 结果：' + pass + ' 通过 / ' + fail + ' 失败 ================');
     process.exit(fail === 0 ? 0 : 1);
 })();
