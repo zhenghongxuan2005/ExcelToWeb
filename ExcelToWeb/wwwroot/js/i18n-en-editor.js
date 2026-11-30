@@ -177,6 +177,7 @@ I18n.register({
         'Click to sort: ascending → descending → off; Shift+click adds a secondary key',
     '计算列': 'Computed',
     '筛选该列': 'Filter this column',
+    '已筛选，点击修改': 'Filtered — click to change',
     '本行变更历史': 'Change history for this row',
     '添加一行': 'Add a row',
 
@@ -186,6 +187,8 @@ I18n.register({
     '共 {n} 行 · {c} 列': '{n} rows · {c} columns in total',
     '筛选：{v}': 'Filter: {v}',
     '清除筛选': 'Clear filter',
+    '清除该列筛选': 'Clear this column’s filter',
+    '清除全部筛选': 'Clear all filters',
     '排序：{v}': 'Sort: {v}',
     '清除排序': 'Clear sort',
     '{c} 列': 'Columns: {c}',
@@ -281,6 +284,9 @@ I18n.register({
     '请输入筛选关键词': 'Enter a filter keyword',
     '筛选完成：显示 {shown} 行（共 {total} 行）':
         'Filter applied: showing {shown} of {total} rows',
+    '已按 {k} 个条件筛选：显示 {shown} 行（共 {total} 行）':
+        'Filtered by {k} conditions: showing {shown} of {total} rows',
+    '已清除全部筛选': 'All filters cleared',
     '已筛选（{n} 行）': 'Filtered ({n} rows)',
 
     // ===== 条件格式规则 =====

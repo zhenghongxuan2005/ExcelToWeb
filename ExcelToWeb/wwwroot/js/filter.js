@@ -7,10 +7,11 @@
 // 判定逻辑在 view.js（isFilterActive / rowPassesColumnFilter / getFilteredRows），
 // 本文件只负责交互与视图状态。
 //
-// 列筛选支持两种模式（单选切换）：
+// 列筛选支持两种模式（每列单独切换）：
 //   values    值清单：勾选该列的去重值，最贴近 Excel 的筛选体验
 //   condition 按条件：包含 / 不包含 / 等于 / 开头是 / 结尾是
-// 两种模式共用 filterColumn，同一时刻只有一个列筛选生效。
+// 多列可以同时生效，条件之间是「且」；真源是 state.js 的 filterStates（列名 -> 条件），
+// filterColumn / filterValues 等只是弹窗里的**草稿**，点「应用」才落进 filterStates。
 // filterValues 的三态：null = 不筛选，[] = 一个值都没勾（结果为空集），
 // [...] = 只保留这些值。必须区分 null 与 []，否则「一个都不勾」会被
 // 当成「不筛选」而显示全部行。
@@ -72,6 +73,8 @@ function clearSort() {
 
 /** 清空全部列筛选状态（不触发重绘，由调用方决定何时重绘） */
 function resetFilter() {
+    filterStates.clear();
+    dateFilterColumn = null;   // 别把上一张表的日期列名留到下一张表
     filterColumn = null;
     filterMode = 'values';
     filterValues = null;
@@ -94,21 +97,33 @@ function syncDateFilterButton() {
     btn.disabled = !(dateInput && dateInput.value);
 }
 
-/** 提示条上显示的筛选说明 */
-function filterSummaryText() {
-    if (!isFilterActive()) return '';
-    const col = filterColumn;
-    if (filterMode === 'values') {
-        const n = filterValues.length;
-        if (n === 0) return tt('{col}：未勾选任何值', { col: col });
-        if (n <= 2) return `${col} = ${filterValues.join(' / ')}`;
-        return tt('{col} ∈ {n} 个值', { col: col, n: n });
+/**
+ * 单列筛选的可读说明。
+ * 传列名 → 只描述那一列（统计栏每个标签各调一次）；不传 → 把全部条件用「，」串起来。
+ */
+function filterSummaryText(col) {
+    if (typeof col === 'string') {
+        const state = filterStates.get(col);
+        return state ? describeFilterState(col, state) : '';
+    }
+    const parts = [];
+    for (const [name, state] of filterStates) parts.push(describeFilterState(name, state));
+    return parts.join('，');
+}
+
+/** 把一条筛选条件翻成一句话（值清单与条件模式各一套口径） */
+function describeFilterState(col, state) {
+    if (state.mode === 'values') {
+        const values = state.values || [];
+        if (values.length === 0) return tt('{col}：未勾选任何值', { col: col });
+        if (values.length <= 2) return `${col} = ${values.join(' / ')}`;
+        return tt('{col} ∈ {n} 个值', { col: col, n: values.length });
     }
     const op = tt({
         contains: '包含', notContains: '不包含', equals: '等于',
         startsWith: '开头是', endsWith: '结尾是'
-    }[filterCondition] || filterCondition);
-    return `${col} ${op} ${filterKeyword}`;
+    }[state.condition] || state.condition);
+    return `${col} ${op} ${state.keyword}`;
 }
 
 // ================================================================
@@ -118,6 +133,9 @@ function filterSummaryText() {
 // 和列筛选一样存在「筛选后保存丢数据」的问题；改成在已加载的全量数据上做
 // 视图筛选后，既没有丢数据的风险，也省掉一次网络往返。
 // ================================================================
+
+// 「按日期」那一条条件落在哪一列：清除日期筛选时只摘这一条，不误伤同时生效的其它列筛选
+let dateFilterColumn = null;
 
 /** 猜一个可用于日期筛选的列：先看列名，再按取值形态判断 */
 function guessDateColumn() {
@@ -156,7 +174,13 @@ function applyDateFilter() {
         return;
     }
 
-    filterColumn = col;
+    // 日期筛选落成「日期列 + 前缀匹配」这一条条件，同样进 filterStates ——
+    // 它因此可以和别的列叠加，而不是把已有条件顶掉。
+    filterStates.set(col, {
+        mode: 'condition', values: null, condition: 'startsWith', keyword: date
+    });
+    dateFilterColumn = col;
+    filterColumn = col;               // 同步弹窗草稿的「当前列」，清除按钮据此定位
     filterMode = 'condition';
     filterCondition = 'startsWith';
     filterKeyword = date;
@@ -171,8 +195,13 @@ function applyDateFilter() {
     setStatus(tt('已筛选 {date}（{n} 行）', { date: date, n: shown }));
 }
 
+/** 只摘掉「按日期」这一条条件，不动其它列的筛选 */
 function clearDateFilter() {
-    resetFilter();
+    if (dateFilterColumn) filterStates.delete(dateFilterColumn);
+    dateFilterColumn = null;
+    const dateInput = document.getElementById('filterDate');
+    if (dateInput) dateInput.value = '';
+    syncDateFilterButton();
     currentPage = 1;
     renderTable();
     showToast('✅ ' + tt('已清除筛选'), 'success');
@@ -187,15 +216,20 @@ function openFilter(columnName) {
     const nameEl = document.getElementById('filterColumnName');
     if (nameEl) nameEl.textContent = columnName;
 
-    // 该列已有生效的筛选就回填，否则恢复默认（全部勾选）
-    const sameColumn = isFilterActive() && filterColumn === columnName;
-    const mode = sameColumn ? filterMode : 'values';
-    setFilterMode(mode, true);
+    // 回填这一列**已生效**的条件；没有就回到「值清单 + 全选」的初始态。
+    // 读的是 filterStates，不是上一次编辑留下的草稿 —— 否则筛选 A 列后点 B 列，
+    // 弹窗里会带着 A 列的关键词，用户会以为 B 列也在按这个条件筛。
+    const existing = filterStates.get(columnName) || null;
+    filterMode = existing ? existing.mode : 'values';
+    filterValues = existing && existing.mode === 'values' ? existing.values : null;
+    filterCondition = existing && existing.mode === 'condition' ? existing.condition : 'contains';
+    filterKeyword = existing && existing.mode === 'condition' ? existing.keyword : '';
+    setFilterMode(filterMode, true);
 
     const kwInput = document.getElementById('filterKeyword');
-    if (kwInput) kwInput.value = sameColumn && filterMode === 'condition' ? filterKeyword : '';
+    if (kwInput) kwInput.value = filterKeyword;
     const condSelect = document.getElementById('filterCondition');
-    if (condSelect) condSelect.value = sameColumn && filterMode === 'condition' ? filterCondition : 'contains';
+    if (condSelect) condSelect.value = filterCondition;
 
     renderFilterValueList();
     const search = document.getElementById('filterValueSearch');
@@ -237,8 +271,10 @@ function renderFilterValueList() {
     const limit = 500;
     const shown = all.slice(0, limit);
     const preselected = new Set(Array.isArray(filterValues) ? filterValues : []);
-    // 没有已生效的值筛选时默认全选 —— 与 Excel 打开筛选面板的状态一致
-    const usePreselect = preselected.size > 0;
+    // null（该列没有值筛选）默认全选，与 Excel 打开筛选面板的状态一致；
+    // 而 []（一个都没勾 = 空集）必须显示成「全不选」—— 判据是「是不是数组」而不是「有没有元素」，
+    // 否则重新打开一个空集筛选的列，弹窗会假装全都勾着。
+    const usePreselect = Array.isArray(filterValues);
 
     let html = '';
     for (const item of shown) {
@@ -324,28 +360,38 @@ function applyFilter() {
         return;
     }
 
+    const col = filterColumn;
+
     if (filterMode === 'values') {
         const checked = [];
         document.querySelectorAll('#filterValueList .filter-value-item').forEach(item => {
             const cb = item.querySelector('input[type="checkbox"]');
             if (cb && cb.checked) checked.push(item.getAttribute('data-value') || '');
         });
-        // 全选等于不筛选（null），避免出现「勾了全部却显示为已筛选」的困惑状态；
-        // 一个都没勾则是「空集」而不是「不筛选」—— 用 [] 表达，结果为 0 行。
+        // 全选等于不筛选：删掉这一列的条件，而不是存一个「什么都不排除」的条件。
+        // 一个都没勾是空集（[]），结果为 0 行 —— 与「不筛选」必须区分。
         const all = filterDistinctValues().length;
+        if (checked.length === all) {
+            filterStates.delete(col);
+        } else {
+            filterStates.set(col, { mode: 'values', values: checked, condition: 'contains', keyword: '' });
+        }
         filterValues = checked.length === all ? null : checked;
         if (checked.length === 0) {
             showToast(tt('没有勾选任何值，筛选结果将为空'), 'info');
         }
     } else {
         const kwInput = document.getElementById('filterKeyword');
-        filterKeyword = kwInput ? kwInput.value.trim() : '';
-        const condSelect = document.getElementById('filterCondition');
-        if (condSelect) filterCondition = condSelect.value;
-        if (!filterKeyword) {
+        const keyword = kwInput ? kwInput.value.trim() : '';
+        if (!keyword) {
             showToast(tt('请输入筛选关键词'), 'info');
             return;
         }
+        const condSelect = document.getElementById('filterCondition');
+        const condition = condSelect ? condSelect.value : 'contains';
+        filterStates.set(col, { mode: 'condition', values: null, condition: condition, keyword: keyword });
+        filterKeyword = keyword;
+        filterCondition = condition;
     }
 
     currentPage = 1;
@@ -353,18 +399,40 @@ function applyFilter() {
     renderTable();
 
     const shown = buildDisplayRows().length;
-    showToast('✅ ' + tt('筛选完成：显示 {shown} 行（共 {total} 行）', { shown: shown, total: currentRows.length }),
-        shown > 0 ? 'success' : 'info');
+    const total = currentRows.length;
+    // 只筛一列时文案与以前完全一致；多列时点明条件条数，否则用户不知道自己在叠条件
+    const msg = filterStates.size > 1
+        ? tt('已按 {k} 个条件筛选：显示 {shown} 行（共 {total} 行）',
+            { k: filterStates.size, shown: shown, total: total })
+        : tt('筛选完成：显示 {shown} 行（共 {total} 行）', { shown: shown, total: total });
+    showToast('✅ ' + msg, shown > 0 ? 'success' : 'info');
     setStatus(tt('已筛选（{n} 行）', { n: shown }));
 }
 
-function clearFilter() {
-    resetFilter();
+/**
+ * 清除筛选。
+ * 传列名 → 只清那一列（统计栏每个标签上的 ✕）；不传 → 清掉弹窗当前编辑的列。
+ */
+function clearFilter(col) {
+    const target = typeof col === 'string' ? col : filterColumn;
+    if (target) filterStates.delete(target);
+    if (dateFilterColumn && target === dateFilterColumn) dateFilterColumn = null;
     currentPage = 1;
     closeFilter();
     renderTable();
     showToast('✅ ' + tt('已清除筛选'), 'success');
     setStatus(tt('已清除筛选'));
+}
+
+/** 清掉全部列筛选（条件超过一条时，统计栏会出现「清除全部筛选」） */
+function clearAllFilters() {
+    resetFilter();
+    dateFilterColumn = null;
+    currentPage = 1;
+    closeFilter();
+    renderTable();
+    showToast('✅ ' + tt('已清除全部筛选'), 'success');
+    setStatus(tt('已清除全部筛选'));
 }
 
 // 日期框一变就同步按钮可用状态（首次加载也要同步一次：默认无日期 → 按钮禁用）

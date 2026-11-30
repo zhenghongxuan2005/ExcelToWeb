@@ -22,31 +22,33 @@ function rowMatchesKeyword(row, kwLower) {
 // ----------------------------------------------------------------
 // 只裁剪「显示」，绝不改 currentRows —— saveData() 保存的是整个 currentRows，
 // 一旦这里把 currentRows 换成筛选结果，「筛选后点保存」就会永久删掉被筛掉的行。
-// 视图状态（filterColumn / filterMode / filterValues / filterCondition / filterKeyword）
-// 声明在 state.js，交互在 filter.js。
+// 生效条件存在 filterStates（state.js）：列名 -> { mode, values, condition, keyword }，
+// 多列之间是「且」；弹窗草稿与交互在 filter.js，别混用。
 // ================================================================
 
-/** 当前是否有生效的列筛选（值清单模式下 null 表示不筛选、[] 表示结果为空集） */
+/** 是否有生效的列筛选（值清单里的 [] 是「空集」，仍算生效） */
 function isFilterActive() {
-    if (!filterColumn) return false;
-    if (filterMode === 'values') return Array.isArray(filterValues);
-    return !!filterKeyword;
+    return filterStates.size > 0;
 }
 
-/** 某一行的筛选列是否通过筛选 */
-function rowPassesColumnFilter(row) {
-    if (!isFilterActive()) return true;
-
-    const raw = row[filterColumn];
+/**
+ * 单列条件是否命中。
+ * values 模式下 null 表示「不筛选」（全选在 applyFilter 阶段就被归一成删除该列），
+ * [] 表示一个值都没勾 —— 结果是空集，而不是「不筛选」。
+ */
+function rowPassesFilterState(row, col, state) {
+    const raw = row[col];
     const val = raw === undefined || raw === null ? '' : String(raw);
 
-    if (filterMode === 'values') {
-        return filterValues.indexOf(val) !== -1;
+    if (state.mode === 'values') {
+        if (!Array.isArray(state.values)) return true;
+        return state.values.indexOf(val) !== -1;
     }
 
+    if (!state.keyword) return true;
     const v = val.toLowerCase();
-    const k = filterKeyword.toLowerCase();
-    switch (filterCondition) {
+    const k = state.keyword.toLowerCase();
+    switch (state.condition) {
         case 'contains': return v.indexOf(k) !== -1;
         case 'notContains': return v.indexOf(k) === -1;
         case 'equals': return v === k;
@@ -54,6 +56,15 @@ function rowPassesColumnFilter(row) {
         case 'endsWith': return v.lastIndexOf(k) === v.length - k.length;
         default: return true;
     }
+}
+
+/** 某一行是否通过**全部**列筛选（多列之间是「且」） */
+function rowPassesColumnFilter(row) {
+    if (!isFilterActive()) return true;
+    for (const [col, state] of filterStates) {
+        if (!rowPassesFilterState(row, col, state)) return false;
+    }
+    return true;
 }
 
 /** 全局搜索 + 列筛选之后的行集合（纯视图裁剪，currentRows 原样不动） */

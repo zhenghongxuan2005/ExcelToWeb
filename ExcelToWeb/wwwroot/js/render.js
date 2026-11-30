@@ -165,7 +165,12 @@ function renderTable() {
         html += `<span class="th-sort" title="${tt('点击排序：升序 → 降序 → 取消；按住 Shift 点击可追加为次级排序键')}" `
             + `onclick="sortBy('${escapeHtml(h)}', event.shiftKey)">${escapeHtml(h)}${arrow}${rank}</span>`;
         if (computed) html += '<span class="th-fx" title="' + tt('计算列') + '">fx</span>';
-        html += `<button class="th-filter" title="${tt('筛选该列')}" onclick="openFilter('${escapeHtml(h)}')"><svg class="icon icon-sm"><use href="#i-filter"/></svg></button>`;
+        // 该列有生效筛选时漏斗常显并标色 —— 否则「筛过」是完全隐形的状态，
+        // 用户只能靠统计栏那串标签反推是哪几列被限定了
+        const filtered = typeof filterStates !== 'undefined' && filterStates.has(h);
+        html += `<button class="th-filter${filtered ? ' is-on' : ''}" `
+            + `title="${filtered ? tt('已筛选，点击修改') : tt('筛选该列')}" onclick="openFilter('${escapeHtml(h)}')">`
+            + '<svg class="icon icon-sm"><use href="#i-filter"/></svg></button>';
         html += '</div></th>';
     }
     html += '</tr></thead><tbody>';
@@ -243,11 +248,20 @@ function renderTable() {
             c: '<strong>' + visibleHeaders.length + '</strong>'
         })}</span>`;
     }
+    // 每个生效的筛选条件一个标签、各带自己的 ✕ —— 多列叠加时用户要能只摘掉其中一条。
+    // 列名走 data-col 而不是拼进 JS 字符串：表头里带单引号（Bob's Sales）时，
+    // onclick="clearFilter('Bob&#039;s')" 这种写法会被浏览器解码成语法错误。
     if (typeof isFilterActive === 'function' && isFilterActive()) {
-        html += '<span class="filter-chip">';
-        html += `<span>${tt('筛选：{v}', { v: escapeHtml(filterSummaryText()) })}</span>`;
-        html += `<button class="filter-chip-x" title="${tt('清除筛选')}" onclick="clearFilter()"><svg class="icon icon-sm"><use href="#i-x"/></svg></button>`;
-        html += '</span>';
+        for (const col of filterStates.keys()) {
+            html += '<span class="filter-chip">';
+            html += `<span>${escapeHtml(filterSummaryText(col))}</span>`;
+            html += `<button class="filter-chip-x" data-col="${escapeHtml(col)}" title="${tt('清除该列筛选')}" `
+                + 'onclick="clearFilter(this.dataset.col)"><svg class="icon icon-sm"><use href="#i-x"/></svg></button>';
+            html += '</span>';
+        }
+        if (filterStates.size > 1) {
+            html += `<button class="filter-chip-all" onclick="clearAllFilters()">${tt('清除全部筛选')}</button>`;
+        }
     }
     // 排序同样是「隐形」的视图状态：有排序时必须看得见，否则用户会以为行序莫名变了
     if (sortKeys.length > 0) {

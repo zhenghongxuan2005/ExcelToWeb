@@ -126,7 +126,7 @@ Object.assign(window, {
     // 行结构操作
     insertRowsAbove, moveSelectedRows,
     clearAll, sortBy, removeSortKey, clearSort, applyDateFilter, clearDateFilter,
-    openFilter, closeFilter, applyFilter, clearFilter,
+    openFilter, closeFilter, applyFilter, clearFilter, clearAllFilters,
     // 列筛选：值清单 / 模式切换
     setFilterMode, filterSelectAll, onFilterValueSearch, updateFilterValueCount,
     openRuleModal, closeRuleModal, addRuleRow, removeRule, moveRuleUp, moveRuleDown, saveRules,

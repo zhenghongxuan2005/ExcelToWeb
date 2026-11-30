@@ -30,7 +30,15 @@ const MAX_HISTORY = 50;
 // ----- 列筛选（纯视图裁剪：只影响显示，绝不改 currentRows） -----
 // 为什么死守这条：saveData() 保存的是整个 currentRows。一旦筛选时把
 // currentRows 换成筛选结果，用户「筛选后点保存」就会永久删掉被筛掉的行。
-let filterColumn = null;         // 参与筛选的列名，null 表示没有列筛选
+
+// 已生效的筛选条件：列名 -> { mode, values, condition, keyword }，多项之间是「且」。
+// 放在 Map 里而不是单个变量上：Excel 用户的习惯动作是「先筛地区、再筛类型」，
+// 单值状态会在打开第二列时把第一列顶掉。Map 的插入顺序就是条件的应用顺序。
+let filterStates = new Map();
+
+// 下面四个是**弹窗里的临时草稿**，点「应用」才写进 filterStates；
+// 关弹窗不应用则原样丢弃。别把它们当成「当前生效的筛选」去读 —— 真源是 filterStates。
+let filterColumn = null;         // 弹窗正在编辑的列名，null 表示弹窗没开
 let filterMode = 'values';       // 'values' 按值清单 | 'condition' 按条件
 // 值清单模式下：null = 不筛选；[] = 一个值都没勾（结果为空集）；[...] = 只保留这些值。
 // 必须区分 null 与 []，否则「一个都不勾」会被当成「不筛选」而显示全部行。

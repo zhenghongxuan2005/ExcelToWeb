@@ -331,6 +331,13 @@ html[data-grid="off"] thead th.col-pin-3 {
         opacity: 1;
     }
 
+/* 该列筛选已生效：漏斗常显（不再靠悬停），否则「筛过」在表头完全看不出来。
+   特异性 (0,2,0) 压过上面的 .th-filter，不依赖书写顺序 */
+.th-filter.is-on {
+    color: var(--primary);
+    opacity: 1;
+}
+
 .cell-center {
     text-align: center;
 }

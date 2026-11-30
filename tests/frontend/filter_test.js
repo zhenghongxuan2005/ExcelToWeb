@@ -64,7 +64,7 @@ vm.runInContext(
     + '\n;globalThis.setStatus = function (s) { __status.push(s); };'
     + '\n;globalThis.__api = { isFilterActive, rowPassesColumnFilter, getFilteredRows, buildDisplayRows,'
     + ' filterDistinctValues, filterSummaryText, resetFilter, guessDateColumn,'
-    + ' applyFilter, clearFilter, applyDateFilter, setFilterMode,'
+    + ' applyFilter, clearFilter, clearAllFilters, applyDateFilter, clearDateFilter, setFilterMode,'
     + ' sortBy, removeSortKey, clearSort, sortOrderOf, sortSummaryText };',
     ctx, { filename: 'bundle.js' }
 );
@@ -100,6 +100,7 @@ function setState(rows, headers, extra) {
         hiddenColumns = [];
         columnWidths = {};
         sortKeys = [];
+        filterStates = new Map();
         filterColumn = null;
         filterMode = 'values';
         filterValues = null;
@@ -112,6 +113,36 @@ function setState(rows, headers, extra) {
     Object.keys(extra || {}).forEach(k => {
         vm.runInContext(`${k} = __extra[${JSON.stringify(k)}];`, ctx);
     });
+
+    // 生效条件统一走 filterStates。为了不改几十处既有断言，这里兼容老写法：
+    // 传 filterColumn + filterMode + filterValues/filterKeyword 时自动落成一条条件。
+    // filterValues === null 表示「不筛选」，与以前一样不产生条件。
+    const ex = extra || {};
+    if (ex.filterColumn) {
+        if (ex.filterMode === 'condition') {
+            sandbox.__col = ex.filterColumn;
+            sandbox.__state = {
+                mode: 'condition', values: null,
+                condition: ex.filterCondition || 'contains', keyword: ex.filterKeyword || ''
+            };
+            vm.runInContext('filterStates.set(__col, __state);', ctx);
+        } else if (Array.isArray(ex.filterValues)) {
+            sandbox.__col = ex.filterColumn;
+            sandbox.__state = { mode: 'values', values: ex.filterValues, condition: 'contains', keyword: '' };
+            vm.runInContext('filterStates.set(__col, __state);', ctx);
+        }
+    }
+    // 多条件写法：filters = { 列名: ['值1','值2'] | { mode:'condition', condition, keyword } }
+    if (ex.filters) {
+        Object.keys(ex.filters).forEach(col => {
+            const v = ex.filters[col];
+            sandbox.__col = col;
+            sandbox.__state = Array.isArray(v)
+                ? { mode: 'values', values: v, condition: 'contains', keyword: '' }
+                : Object.assign({ mode: 'condition', values: null, condition: 'contains', keyword: '' }, v);
+            vm.runInContext('filterStates.set(__col, __state);', ctx);
+        });
+    }
 }
 
 const set = code => vm.runInContext(code, ctx);
@@ -311,6 +342,66 @@ dateInputValue = '2026-01-05';
 api.applyDateFilter();
 check('没有日期列时给出提示', sandbox.__toasts.some(t => t.indexOf('没有找到可用于日期筛选的列') !== -1),
     JSON.stringify(sandbox.__toasts));
+
+console.log('\n[11] 多列叠加（多列之间是「且」）');
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'], '数量': ['10', '12'] } });
+check('两条条件同时生效', api.isFilterActive() === true);
+check('AND 语义：张三 且 数量 10/12 → 只有 1 行', api.buildDisplayRows().length === 1, api.buildDisplayRows().length);
+check('保留的是同时满足两条件的行', api.buildDisplayRows()[0]['数量'] === '10', JSON.stringify(api.buildDisplayRows()));
+check('多列筛选同样不改 currentRows', read('currentRows').length === 5);
+
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'], '日期': { condition: 'startsWith', keyword: '2026-02' } } });
+check('值筛选 + 条件筛选可叠加（张三 + 2 月 → 1 行）', api.buildDisplayRows().length === 1, api.buildDisplayRows().length);
+check('叠加时条件说明用「，」串联', api.filterSummaryText() === '销售员 = 张三，日期 开头是 2026-02', api.filterSummaryText());
+check('单列说明只描述自己', api.filterSummaryText('销售员') === '销售员 = 张三', api.filterSummaryText('销售员'));
+
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'], '数量': [] } });
+check('任一条件为空集 → 结果 0 行', api.buildDisplayRows().length === 0, api.buildDisplayRows().length);
+
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'], '数量': ['10', '25'] } });
+api.clearFilter('数量');
+check('clearFilter(列名) 只摘掉那一列', api.filterSummaryText() === '销售员 = 张三', api.filterSummaryText());
+check('剩下的一列仍然生效（张三 → 2 行）', api.buildDisplayRows().length === 2, api.buildDisplayRows().length);
+api.clearAllFilters();
+check('clearAllFilters 清空全部', api.isFilterActive() === false && api.buildDisplayRows().length === 5);
+
+// applyFilter 走多列路径：筛完一列再筛另一列，两列都要在
+setState(ROWS, HEADERS);
+api.setFilterMode('values');
+set("filterColumn = '销售员';");
+fakeValueItems = [
+    { value: '张三', checked: true }, { value: '李四', checked: false },
+    { value: '王五', checked: false }, { value: '赵六', checked: false }
+];
+api.applyFilter();
+set("filterColumn = '数量';");
+fakeValueItems = [
+    { value: '10', checked: true }, { value: '3', checked: false },
+    { value: '8', checked: false }, { value: '25', checked: true }, { value: '12', checked: false }
+];
+api.applyFilter();
+check('连续两次 applyFilter：两列条件都在', api.filterSummaryText() === '销售员 = 张三，数量 = 10 / 25', api.filterSummaryText());
+check('两列叠加后仍是 2 行（张三的 10 与 25）', api.buildDisplayRows().length === 2, api.buildDisplayRows().length);
+check('第二次 applyFilter 没有把第一列顶掉', read('filterStates.size') === 2, read('filterStates.size'));
+
+set("filterColumn = '数量';");
+fakeValueItems = [
+    { value: '10', checked: true }, { value: '3', checked: true },
+    { value: '8', checked: true }, { value: '25', checked: true }, { value: '12', checked: true }
+];
+api.applyFilter();
+check('后一列改为全选 = 取消该列，条件总数回到 1', read('filterStates.size') === 1, read('filterStates.size'));
+check('前一列的筛选仍然保留', api.buildDisplayRows().length === 2, api.buildDisplayRows().length);
+
+console.log('\n[12] 日期筛选与列筛选叠加');
+setState(ROWS, HEADERS, { filters: { '销售员': ['张三'] } });
+dateInputValue = '2026-02-12';
+api.applyDateFilter();
+check('日期条件叠加在已有列筛选上', read('filterStates.size') === 2, read('filterStates.size'));
+check('张三 且 2026-02-12 → 1 行', api.buildDisplayRows().length === 1, api.buildDisplayRows().length);
+api.clearDateFilter();
+check('清除日期筛选后列筛选仍在', read('filterStates.size') === 1 && api.buildDisplayRows().length === 2,
+    read('filterStates.size') + '/' + api.buildDisplayRows().length);
 
 console.log('\n================ 结果：' + pass + ' 通过 / ' + fail + ' 失败 ================');
 process.exit(fail === 0 ? 0 : 1);
