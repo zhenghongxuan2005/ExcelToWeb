@@ -1,0 +1,12 @@
+{
+  "name": "excel-to-web-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "一条真实浏览器主链路：登录 → 上传 → 编辑 → 保存 → 导出",
+  "scripts": {
+    "test": "node main-chain.spec.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}
