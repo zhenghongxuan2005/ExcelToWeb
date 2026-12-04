@@ -41,7 +41,7 @@
     font-family: inherit;
     font-size: 12px;
     padding: 3px 2px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 }
 
@@ -96,6 +96,14 @@
    否则「保留 N 天」那段说明下面会留一条空白横条 */
 .stats-bar[hidden] {
     display: none;
+}
+
+/* 独立使用的统计栏（回收站的计数条）：不在卡片内部，就不该带卡片脚注那条顶边线，
+   改成自带描边的圆角条，与页面其它卡片同一套外壳语言。 */
+.stats-bar.is-standalone {
+    margin-bottom: 12px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
 }
 
     .stats-bar strong {
@@ -160,6 +168,13 @@
     flex-wrap: wrap;
 }
 
+/* display:flex 会盖掉 [hidden] 的 UA 规则：pager.js 用 el.hidden 隐藏「只有一页 / 0 条」
+   的分页条，缺了这条就会在审计中心、表格管理页留下一条 19px 高的空白横条。
+   与上面 .stats-bar[hidden] 是同一个坑，这里补齐。 */
+.pager[hidden] {
+    display: none;
+}
+
 .pager-info {
     font-size: 13px;
     color: var(--text-3);
@@ -176,7 +191,7 @@
     height: var(--control-h-sm);
     padding: 0 11px;
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     background: var(--bg-card);
     color: var(--text-2);
     font-size: 12px;
@@ -286,7 +301,7 @@
     padding: 3px 6px 3px 10px;
     background: var(--bg-card);
     border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     color: var(--primary);
     font-size: 12px;
     white-space: nowrap;
@@ -373,7 +388,7 @@
     align-items: center;
     gap: 8px;
     padding: 5px 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     color: var(--text-1);
     cursor: pointer;

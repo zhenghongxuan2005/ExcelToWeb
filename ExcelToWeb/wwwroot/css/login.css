@@ -198,7 +198,7 @@ html[data-lang="en"] .auth-alt a {
 .win-badge {
     margin-left: 6px;
     padding: 1px 7px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: rgba(128, 128, 128, 0.18);
     color: var(--text-3);
     font-size: 11px;

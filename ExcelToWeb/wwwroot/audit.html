@@ -72,18 +72,22 @@
         <main class="main" id="mainContent">
             <div class="page-header">
                 <h1><svg class="icon"><use href="#i-clock"/></svg>审计中心</h1>
-                <a class="link" href="/" style="font-size:14px;">返回表格编辑</a>
+                <div class="header-tools">
+                    <a class="btn btn-outline btn-sm" href="/">
+                        <svg class="icon icon-sm"><use href="#i-table"/></svg>返回表格编辑
+                    </a>
+                </div>
             </div>
 
             <!-- 筛选区：表格 / 操作类型 / 时间范围 -->
             <div class="controls" id="auditFilters">
                 <label>表格：
-                    <select id="auditTableSelect" style="min-width:150px; max-width:220px;">
+                    <select id="auditTableSelect" class="table-select">
                         <option value="">全部表格</option>
                     </select>
                 </label>
                 <label>操作：
-                    <select id="auditActionSelect">
+                    <select id="auditActionSelect" class="table-select">
                         <option value="">全部</option>
                         <option value="edit">单元格编辑</option>
                         <option value="add-row">新增行</option>

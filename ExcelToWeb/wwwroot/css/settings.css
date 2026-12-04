@@ -26,7 +26,7 @@
     width: 36px;
     height: 36px;
     flex: none;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--primary-soft);
     color: var(--primary);
 }
@@ -146,7 +146,7 @@
         width: 22px;
         height: 22px;
         flex: none;
-        border-radius: 7px;
+        border-radius: var(--radius-sm);
         background: var(--primary-soft);
         color: var(--primary);
     }
@@ -196,7 +196,7 @@
     width: 40px;
     height: 40px;
     flex: none;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--primary-soft);
     color: var(--primary);
 }

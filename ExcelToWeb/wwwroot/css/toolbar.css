@@ -16,7 +16,7 @@
     height: var(--control-h);
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     font-weight: 400;
     font-family: inherit;
@@ -240,6 +240,37 @@
 }
 
 /* ================================================================
+   二级页面的筛选条（审计中心）
+   ----------------------------------------------------------------
+   与 .filter-group 同构，区别只在于这里的控件都包在 <label> 里
+   （「表格：」「从」「至」这类前缀文字属于控件本身，而不是独立说明）。
+   label 自身再开一层 inline-flex，否则文字与控件会按基线对齐、
+   高度不一时上下错位。
+   ================================================================ */
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+    .controls label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--text-2);
+        white-space: nowrap;
+    }
+
+/* 筛选条里的下拉：沿用 .table-select 的外观，宽度按内容弹性收缩 */
+.controls .table-select {
+    min-width: 132px;
+    max-width: 220px;
+}
+
+/* ================================================================
    表单控件：日期 / 下拉
    ================================================================ */
 .filter-group input[type="date"],
@@ -247,7 +278,7 @@
     height: var(--control-h);
     padding: 0 10px;
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     font-size: 12.5px;
     font-family: inherit;
     background: var(--bg-card);
@@ -273,7 +304,7 @@
     height: var(--control-h);
     padding: 0 28px 0 10px;
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     font-size: 12.5px;
     font-family: inherit;
     background-color: var(--bg-card);

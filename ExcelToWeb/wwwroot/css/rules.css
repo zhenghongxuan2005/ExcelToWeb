@@ -59,7 +59,7 @@
     background: var(--bg-card);
     color: var(--text-1);
     outline: none;
-    transition: border-color 0.15s ease;
+    transition: border-color var(--transition-fast);
 }
 
     .col-draft-input:focus {
@@ -86,7 +86,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s ease;
+    transition: border-color var(--transition-fast), color var(--transition-fast);
 }
 
     .col-op-btn:hover {
@@ -103,7 +103,7 @@
     flex-shrink: 0;
     font-size: 11px;
     padding: 2px 7px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     max-width: 110px;
     overflow: hidden;
     text-overflow: ellipsis;

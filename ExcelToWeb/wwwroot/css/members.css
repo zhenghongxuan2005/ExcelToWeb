@@ -68,7 +68,7 @@
     flex: none;
     padding: 1px 6px;
     border: 1px solid var(--border-light);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--bg-soft);
     color: var(--text-3);
     font-size: 11px;

@@ -72,15 +72,19 @@
         <main class="main" id="mainContent">
             <div class="page-header">
                 <h1><svg class="icon"><use href="#i-trash"/></svg>回收站</h1>
-                <a class="link" href="/tables.html" style="font-size:14px;">返回表格管理</a>
+                <div class="header-tools">
+                    <a class="btn btn-outline btn-sm" href="/tables.html">
+                        <svg class="icon icon-sm"><use href="#i-columns"/></svg>返回表格管理
+                    </a>
+                </div>
             </div>
 
-            <p class="muted" style="margin:0 0 16px;">
+            <p class="page-desc">
                 删除的表格在这里保留 30 天，期间可随时恢复；超过 30 天由系统自动彻底清除。
             </p>
 
             <!-- 回收站列表（复用表格管理页的卡片样式） -->
-            <div class="stats-bar" id="trashCount" style="margin-bottom:12px;"></div>
+            <div class="stats-bar is-standalone" id="trashCount"></div>
             <div id="trashGrid"></div>
         </main>
     </div>

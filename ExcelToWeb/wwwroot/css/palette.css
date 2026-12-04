@@ -60,7 +60,7 @@
     font-size: 11px;
     color: var(--text-3);
     border: 1px solid var(--border);
-    border-radius: 5px;
+    border-radius: var(--radius-xs);
     padding: 2px 7px;
     background: var(--bg-soft);
 }
@@ -108,7 +108,7 @@
     font-size: 11px;
     color: var(--text-3);
     border: 1px solid var(--border-light);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     padding: 1px 8px;
 }
 

@@ -89,7 +89,10 @@ function renderAuditTimeline(logs) {
     const pagerEl = document.getElementById('auditPager');
 
     if (logs.length === 0) {
+        // 清空内容的同时必须 hidden：.pager 有 padding 与底色，光清空 innerHTML
+        // 仍会留下一条 19px 的空白横条（stats.css 已补 .pager[hidden]{display:none}）。
         pagerEl.innerHTML = '';
+        pagerEl.hidden = true;
         host.innerHTML = '<div class="empty-state">'
             + '<div class="empty-icon"><svg class="icon"><use href="#i-inbox"/></svg></div>'
             + '<p>' + tt('没有符合条件的变更记录') + '</p>'
